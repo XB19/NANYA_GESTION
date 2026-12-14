@@ -3,6 +3,7 @@ package com.nanya.gestion;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nanya.gestion.compta.EcritureRepository;
+import com.nanya.gestion.justificatif.JustificatifService;
 import com.nanya.gestion.security.AppUser;
 import com.nanya.gestion.security.AppUserRepository;
 import com.nanya.gestion.security.Role;
@@ -55,6 +56,7 @@ class RhApiIntegrationTest {
     @Autowired AppUserRepository users;
     @Autowired PasswordEncoder encoder;
     @Autowired EcritureRepository ecritures;
+    @Autowired JustificatifService justificatifs;
 
     String compta;
     String caisse;
@@ -232,6 +234,28 @@ class RhApiIntegrationTest {
                 "employeId", emp, "dateAvance", LocalDate.now().toString(), "montant", 10_000, "moisRetenue", mois,
                 "payeeVia", "CAISSE", "justificatif", Map.of("id", 999_999)))), caisse)
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void recusNonRattachesSupprimes() throws Exception {
+        byte[] img = "image".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        long orphelin = read(call(multipart("/api/justificatifs")
+                .file(new MockMultipartFile("fichier", "annule.jpg", "image/jpeg", img)), caisse)).get("id").asLong();
+        long garde = read(call(multipart("/api/justificatifs")
+                .file(new MockMultipartFile("fichier", "garde.jpg", "image/jpeg", img)), caisse)).get("id").asLong();
+        long emp = creerEmploye("Orphelin", 100_000, LocalDate.of(2024, 1, 1));
+        call(post("/api/avances").contentType(MediaType.APPLICATION_JSON).content(body(Map.of(
+                "employeId", emp, "dateAvance", LocalDate.now().toString(), "montant", 5_000,
+                "moisRetenue", YearMonth.now().plusMonths(1).toString(), "payeeVia", "CAISSE",
+                "justificatif", Map.of("id", garde)))), caisse).andExpect(status().isOk());
+
+        // Envois récents : conservés le temps d'enregistrer l'opération
+        justificatifs.supprimerOrphelins(java.time.Instant.now().minus(JustificatifService.DELAI_ORPHELIN));
+        call(get("/api/justificatifs/" + orphelin), caisse).andExpect(status().isOk());
+
+        assertThat(justificatifs.supprimerOrphelins(java.time.Instant.now().plusSeconds(60))).isPositive();
+        call(get("/api/justificatifs/" + orphelin), caisse).andExpect(status().isNotFound());
+        call(get("/api/justificatifs/" + garde), caisse).andExpect(status().isOk());
     }
 
     // ------------------------------------------------------------------ outils

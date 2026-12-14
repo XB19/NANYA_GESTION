@@ -2,11 +2,16 @@ package com.nanya.gestion.justificatif;
 
 import com.nanya.gestion.common.ApiException;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Locale;
 import java.util.Map;
 
@@ -15,6 +20,11 @@ import java.util.Map;
 public class JustificatifService {
 
     public static final long TAILLE_MAX = 10L * 1024 * 1024;
+
+    /** Délai laissé pour enregistrer l'opération après l'envoi du reçu, avant qu'un reçu non rattaché soit supprimé. */
+    public static final Duration DELAI_ORPHELIN = Duration.ofHours(24);
+
+    private static final Logger log = LoggerFactory.getLogger(JustificatifService.class);
 
     /** Formats acceptés : photos et PDF, reconnus à l'extension du fichier. */
     private static final Map<String, String> TYPES = Map.of(
@@ -69,6 +79,25 @@ public class JustificatifService {
             return null;
         }
         return PieceJointe.of(repo.findRef(ref.id()).orElseThrow(() -> ApiException.notFound("Justificatif")));
+    }
+
+    /** Nettoyage 2 minutes après le démarrage, puis toutes les 6 heures. */
+    @Scheduled(initialDelayString = "PT2M", fixedDelayString = "PT6H")
+    public void nettoyerOrphelins() {
+        try {
+            supprimerOrphelins(Instant.now().minus(DELAI_ORPHELIN));
+        } catch (RuntimeException e) {
+            log.warn("Nettoyage des justificatifs non rattachés impossible : {}", e.getMessage());
+        }
+    }
+
+    @Transactional
+    public int supprimerOrphelins(Instant limite) {
+        int n = repo.supprimerOrphelins(limite);
+        if (n > 0) {
+            log.info("{} justificatif(s) non rattaché(s) supprimé(s)", n);
+        }
+        return n;
     }
 
     private static String nettoyer(String nom) {

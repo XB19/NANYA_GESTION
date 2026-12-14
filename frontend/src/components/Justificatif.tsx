@@ -6,6 +6,38 @@ import type { JustificatifRef } from '../api/types';
 
 const ACCEPT = '.pdf,.jpg,.jpeg,.png,.webp,.gif';
 const TAILLE_MAX = 10 * 1024 * 1024;
+/** Plus grand côté d'une photo après réduction : largement suffisant pour lire un reçu. */
+const COTE_MAX = 1600;
+const QUALITE_JPEG = 0.8;
+
+/**
+ * Réduit une photo (JPG, PNG, WEBP) avant l'envoi : une photo de téléphone de 3 à 5 Mo
+ * passe à quelques centaines de Ko. Les PDF et GIF sont envoyés tels quels, et le fichier
+ * d'origine est gardé si la compression n'apporte rien ou échoue.
+ */
+async function compresser(file: File): Promise<File> {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const ratio = Math.min(1, COTE_MAX / Math.max(bmp.width, bmp.height));
+    const w = Math.max(1, Math.round(bmp.width * ratio));
+    const h = Math.max(1, Math.round(bmp.height * ratio));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+    ctx.fillStyle = '#fff'; // fond blanc pour les PNG transparents
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(bmp, 0, 0, w, h);
+    bmp.close();
+    const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/jpeg', QUALITE_JPEG));
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], `${file.name.replace(/\.[^.]+$/, '')}.jpg`, { type: 'image/jpeg' });
+  } catch {
+    return file;
+  }
+}
 
 /** Aperçu d'un justificatif (photo affichée, PDF intégré) avec téléchargement. */
 function Apercu({ justif, open, onClose }: { justif: JustificatifRef; open: boolean; onClose: () => void }) {
@@ -94,15 +126,16 @@ export function JustificatifInput({ value, onChange, compact, disabled }: InputP
   const [envoi, setEnvoi] = useState(false);
   const [open, setOpen] = useState(false);
 
-  const envoyer = async (file: File) => {
-    if (file.size > TAILLE_MAX) {
-      message.error('Fichier trop volumineux (10 Mo au maximum)');
-      return;
-    }
-    const data = new FormData();
-    data.append('fichier', file);
+  const envoyer = async (original: File) => {
     setEnvoi(true);
     try {
+      const file = await compresser(original);
+      if (file.size > TAILLE_MAX) {
+        message.error('Fichier trop volumineux (10 Mo au maximum)');
+        return;
+      }
+      const data = new FormData();
+      data.append('fichier', file);
       const r = await api.post<JustificatifRef>('/justificatifs', data, { timeout: 120000 });
       onChange?.(r.data);
       message.success('Reçu joint');
