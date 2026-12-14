@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -26,6 +27,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -190,6 +193,45 @@ class RhApiIntegrationTest {
         call(put("/api/parametres").contentType(MediaType.APPLICATION_JSON)
                 .content(body(Map.of("paie.taux_cnss_patronal", "abc"))), admin)
                 .andExpect(status().isBadRequest());
+    }
+
+    // ------------------------------------------------------------------ justificatifs
+
+    @Test
+    void recuJointAUneAvanceEtAuMouvementDeCaisse() throws Exception {
+        byte[] pdf = "%PDF-1.4 recu".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        call(multipart("/api/justificatifs").file(new MockMultipartFile("fichier", "virus.exe", "application/octet-stream", pdf)), caisse)
+                .andExpect(status().isBadRequest());
+        call(multipart("/api/justificatifs").file(new MockMultipartFile("fichier", "recu.pdf", "application/pdf", pdf)), daf)
+                .andExpect(status().isForbidden());
+        long id = read(call(multipart("/api/justificatifs")
+                .file(new MockMultipartFile("fichier", "reçu avance.pdf", "application/pdf", pdf)), caisse)
+                .andExpect(status().isOk())).get("id").asLong();
+
+        long emp = creerEmploye("Recu", 100_000, LocalDate.of(2024, 1, 1));
+        String mois = YearMonth.now().plusMonths(1).toString();
+        JsonNode avance = read(call(post("/api/avances").contentType(MediaType.APPLICATION_JSON).content(body(Map.of(
+                "employeId", emp, "dateAvance", LocalDate.now().toString(), "montant", 10_000, "moisRetenue", mois,
+                "payeeVia", "CAISSE", "justificatif", Map.of("id", id, "nom", "nom ignoré")))), caisse)
+                .andExpect(status().isOk()));
+        assertThat(avance.at("/justificatif/nom").asText()).isEqualTo("reçu avance.pdf");
+
+        JsonNode journal = read(call(get("/api/tresorerie/journal").param("compte", "CAISSE")
+                .param("mois", YearMonth.now().toString()), caisse).andExpect(status().isOk()));
+        boolean trouve = false;
+        for (JsonNode m : journal.get("mouvements")) {
+            trouve |= m.at("/justificatif/id").asLong() == id;
+        }
+        assertThat(trouve).as("le mouvement de caisse de l'avance porte le reçu").isTrue();
+
+        byte[] lu = call(get("/api/justificatifs/" + id), logistique).andExpect(status().isOk())
+                .andExpect(content().contentType("application/pdf")).andReturn().getResponse().getContentAsByteArray();
+        assertThat(lu).isEqualTo(pdf);
+
+        call(post("/api/avances").contentType(MediaType.APPLICATION_JSON).content(body(Map.of(
+                "employeId", emp, "dateAvance", LocalDate.now().toString(), "montant", 10_000, "moisRetenue", mois,
+                "payeeVia", "CAISSE", "justificatif", Map.of("id", 999_999)))), caisse)
+                .andExpect(status().isNotFound());
     }
 
     // ------------------------------------------------------------------ outils

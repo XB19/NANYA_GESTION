@@ -1,5 +1,7 @@
 package com.nanya.gestion.vente;
 
+import com.nanya.gestion.justificatif.JustificatifService;
+import com.nanya.gestion.justificatif.PieceJointe;
 import com.nanya.gestion.common.ApiException;
 import com.nanya.gestion.common.Money;
 import com.nanya.gestion.common.Periode;
@@ -50,6 +52,7 @@ public class VenteService {
     public static final String SRC_ENLEVEMENT = "ENLEVEMENT";
 
     private final VersementRepository versementRepo;
+    private final JustificatifService justificatifs;
     private final BonCommandeRepository commandeRepo;
     private final BonChargementRepository chargementRepo;
     private final BonEnlevementRepository enlevementRepo;
@@ -88,13 +91,15 @@ public class VenteService {
         v.setReference(ref);
         v.setMontant(req.montant());
         v.setObservations(req.observations());
+        v.setJustificatif(justificatifs.pieceJointe(req.justificatif()));
         v = versementRepo.save(v);
 
         CompteTresorerie via = v.getTypeVersement() == Versement.TypeVersement.ESPECE
                 ? CompteTresorerie.CAISSE : CompteTresorerie.BANQUE;
         String usine = v.getUsine() == null || v.getUsine().isBlank() ? "usine" : v.getUsine();
         tresorerie.upsertAuto(SRC_VERSEMENT, v.getId(), new MouvementRequest(v.getDateVersement(), via, Sens.SORTIE,
-                v.getMontant(), "Versement " + usine + " réf. " + v.getReference(), "401", usine, v.getReference()));
+                v.getMontant(), "Versement " + usine + " réf. " + v.getReference(), "401", usine, v.getReference(),
+                PieceJointe.ref(v.getJustificatif())));
         return toDto(v);
     }
 
@@ -116,7 +121,7 @@ public class VenteService {
         BigDecimal cmd = Money.nz(commandeRepo.totalParVersement(v.getId()));
         return new VersementDto(v.getId(), v.getDateVersement(), v.getTypeVersement(), v.getNumeroCompte(),
                 v.getUsine(), v.getPersonneTitre(), v.getPersonneNom(), v.getReference(), v.getMontant(), cmd,
-                v.getMontant().subtract(cmd), v.getObservations(), v.getCreatedBy());
+                v.getMontant().subtract(cmd), v.getObservations(), PieceJointe.ref(v.getJustificatif()), v.getCreatedBy());
     }
 
     // ================================================================= bons de commande

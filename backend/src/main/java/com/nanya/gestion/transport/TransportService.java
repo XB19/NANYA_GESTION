@@ -3,6 +3,8 @@ package com.nanya.gestion.transport;
 import com.nanya.gestion.common.ApiException;
 import com.nanya.gestion.common.Money;
 import com.nanya.gestion.common.Periode;
+import com.nanya.gestion.justificatif.JustificatifService;
+import com.nanya.gestion.justificatif.PieceJointe;
 import com.nanya.gestion.referentiel.Camion;
 import com.nanya.gestion.referentiel.CamionRepository;
 import com.nanya.gestion.referentiel.ClientRepository;
@@ -53,6 +55,7 @@ public class TransportService {
     private final ClientRepository clientRepo;
     private final IntermediaireRepository intermediaireRepo;
     private final TransportComptabilite comptabilite;
+    private final JustificatifService justificatifs;
 
     // ================================================================= voyages
 
@@ -112,7 +115,7 @@ public class TransportService {
                 if (Money.nz(c.montant()).signum() == 0) {
                     continue;
                 }
-                v.getCharges().add(new LigneCharge(c.type(), c.libelle(), c.montant()));
+                v.getCharges().add(new LigneCharge(c.type(), c.libelle(), c.montant(), justificatifs.pieceJointe(c.justificatif())));
                 totalC = totalC.add(c.montant());
             }
         }
@@ -159,7 +162,7 @@ public class TransportService {
                 v.getClient() == null ? null : new Ref(v.getClient().getId(), v.getClient().getNom()),
                 v.getIntermediaire() == null ? null : new Ref(v.getIntermediaire().getId(), v.getIntermediaire().getNom()),
                 v.getRecettes().stream().map(r -> new RecetteDto(r.getDesignation(), r.getQuantite(), r.getPrixUnitaire(), r.getMontant())).toList(),
-                v.getCharges().stream().map(c -> new ChargeDto(c.getType(), c.getLibelle(), c.getMontant())).toList(),
+                v.getCharges().stream().map(c -> new ChargeDto(c.getType(), c.getLibelle(), c.getMontant(), PieceJointe.ref(c.getJustificatif()))).toList(),
                 v.getTonnage(), v.getTotalRecettes(), v.getTotalCharges(),
                 Money.nz(v.getTotalRecettes()).subtract(Money.nz(v.getTotalCharges())),
                 v.isRecusComplets(), v.getRecusManquants(), v.getObservations(), v.getCreatedBy(), v.getCreatedAt());
@@ -192,6 +195,7 @@ public class TransportService {
         i.setMotif(req.motif().trim());
         i.setDescription(req.description());
         i.setDepenses(Money.nz(req.depenses()));
+        i.setJustificatif(justificatifs.pieceJointe(req.justificatif()));
         i = incidentRepo.save(i);
         comptabilite.comptabiliserIncident(i);
         return toDto(i);
@@ -207,7 +211,8 @@ public class TransportService {
     private IncidentDto toDto(Incident i) {
         return new IncidentDto(i.getId(), i.getDateIncident(), camionRef(i.getCamion()),
                 i.getVoyage() == null ? null : new Ref(i.getVoyage().getId(), i.getVoyage().getReference()),
-                i.getLieu(), i.getMotif(), i.getDescription(), i.getDepenses(), i.getCreatedBy());
+                i.getLieu(), i.getMotif(), i.getDescription(), i.getDepenses(), PieceJointe.ref(i.getJustificatif()),
+                i.getCreatedBy());
     }
 
     // ================================================================= dépenses camion
@@ -230,6 +235,7 @@ public class TransportService {
         d.setFournisseur(req.fournisseur());
         d.setReference(req.reference());
         d.setPayeVia(req.payeVia() == null ? CompteTresorerie.CAISSE : req.payeVia());
+        d.setJustificatif(justificatifs.pieceJointe(req.justificatif()));
         d = depenseRepo.save(d);
         comptabilite.comptabiliserDepense(d);
         return toDto(d);
@@ -244,7 +250,8 @@ public class TransportService {
 
     private DepenseDto toDto(DepenseCamion d) {
         return new DepenseDto(d.getId(), d.getDateDepense(), camionRef(d.getCamion()), d.getCategorie(),
-                d.getLibelle(), d.getMontant(), d.getFournisseur(), d.getReference(), d.getPayeVia(), d.getCreatedBy());
+                d.getLibelle(), d.getMontant(), d.getFournisseur(), d.getReference(), d.getPayeVia(),
+                PieceJointe.ref(d.getJustificatif()), d.getCreatedBy());
     }
 
     // ================================================================= situation mensuelle

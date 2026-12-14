@@ -1,5 +1,6 @@
 package com.nanya.gestion.transport;
 
+import com.nanya.gestion.justificatif.JustificatifRef;
 import com.nanya.gestion.transport.Voyage.ChargeType;
 import com.nanya.gestion.tresorerie.MouvementTresorerie.CompteTresorerie;
 import jakarta.validation.Valid;
@@ -29,7 +30,10 @@ public final class TransportDtos {
     }
 
     public record ChargeDto(@NotNull(message = "Type de charge obligatoire") ChargeType type, String libelle,
-                            @NotNull @PositiveOrZero BigDecimal montant) {
+                            @NotNull @PositiveOrZero BigDecimal montant, JustificatifRef justificatif) {
+        public ChargeDto(ChargeType type, String libelle, BigDecimal montant) {
+            this(type, libelle, montant, null);
+        }
     }
 
     public record VoyageRequest(@NotNull(message = "Type obligatoire") Voyage.Type type,
@@ -67,11 +71,17 @@ public final class TransportDtos {
                                   String lieu,
                                   @NotBlank(message = "Motif obligatoire") String motif,
                                   String description,
-                                  @PositiveOrZero BigDecimal depenses) {
+                                  @PositiveOrZero BigDecimal depenses,
+                                  JustificatifRef justificatif) {
+        public IncidentRequest(LocalDate dateIncident, Long camionId, Long voyageId, String lieu, String motif,
+                               String description, BigDecimal depenses) {
+            this(dateIncident, camionId, voyageId, lieu, motif, description, depenses, null);
+        }
     }
 
     public record IncidentDto(Long id, LocalDate dateIncident, Ref camion, Ref voyage, String lieu, String motif,
-                              String description, BigDecimal depenses, String createdBy) {
+                              String description, BigDecimal depenses, JustificatifRef justificatif,
+                              String createdBy) {
     }
 
     public record DepenseRequest(@NotNull(message = "Date obligatoire") LocalDate dateDepense,
@@ -81,12 +91,17 @@ public final class TransportDtos {
                                  @NotNull @Positive(message = "Montant invalide") BigDecimal montant,
                                  String fournisseur,
                                  String reference,
-                                 CompteTresorerie payeVia) {
+                                 CompteTresorerie payeVia,
+                                 JustificatifRef justificatif) {
+        public DepenseRequest(LocalDate dateDepense, Long camionId, DepenseCamion.Categorie categorie, String libelle,
+                              BigDecimal montant, String fournisseur, String reference, CompteTresorerie payeVia) {
+            this(dateDepense, camionId, categorie, libelle, montant, fournisseur, reference, payeVia, null);
+        }
     }
 
     public record DepenseDto(Long id, LocalDate dateDepense, Ref camion, DepenseCamion.Categorie categorie,
                              String libelle, BigDecimal montant, String fournisseur, String reference,
-                             CompteTresorerie payeVia, String createdBy) {
+                             CompteTresorerie payeVia, JustificatifRef justificatif, String createdBy) {
     }
 
     // ----------------------------------------------------------------- situation mensuelle

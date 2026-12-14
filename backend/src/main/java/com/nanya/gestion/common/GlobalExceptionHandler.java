@@ -12,6 +12,7 @@ import org.springframework.security.authentication.DisabledException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -62,6 +63,11 @@ public class GlobalExceptionHandler {
         log.warn("Violation d'intégrité : {}", ex.getMostSpecificCause().getMessage());
         return build(HttpStatus.CONFLICT,
                 "Opération impossible : doublon ou élément encore utilisé ailleurs", null);
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleTooLarge(MaxUploadSizeExceededException ex) {
+        return build(HttpStatus.PAYLOAD_TOO_LARGE, "Fichier trop volumineux (10 Mo au maximum)", null);
     }
 
     @ExceptionHandler(Exception.class)

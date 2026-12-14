@@ -2,6 +2,8 @@ package com.nanya.gestion.vente;
 
 import com.nanya.gestion.common.BaseEntity;
 import jakarta.persistence.Column;
+import com.nanya.gestion.justificatif.PieceJointe;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -47,4 +49,8 @@ public class Versement extends BaseEntity {
 
     @Column(length = 500)
     private String observations;
+
+    /** Reçu, facture ou bordereau joint (photo ou PDF). */
+    @Embedded
+    private PieceJointe justificatif;
 }

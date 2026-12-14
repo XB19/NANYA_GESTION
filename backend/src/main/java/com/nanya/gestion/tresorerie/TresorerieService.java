@@ -6,6 +6,9 @@ import com.nanya.gestion.compta.ComptaService;
 import com.nanya.gestion.compta.CompteComptableRepository;
 import com.nanya.gestion.compta.EcritureDtos.LigneRequest;
 import com.nanya.gestion.compta.JournalCode;
+import com.nanya.gestion.justificatif.JustificatifRef;
+import com.nanya.gestion.justificatif.JustificatifService;
+import com.nanya.gestion.justificatif.PieceJointe;
 import com.nanya.gestion.parametre.ParametreService;
 import com.nanya.gestion.tresorerie.MouvementTresorerie.CompteTresorerie;
 import com.nanya.gestion.tresorerie.MouvementTresorerie.Sens;
@@ -31,6 +34,7 @@ public class TresorerieService {
     private final ComptaService comptaService;
     private final CompteComptableRepository compteRepo;
     private final ParametreService parametres;
+    private final JustificatifService justificatifs;
 
     public record MouvementRequest(@NotNull(message = "Date obligatoire") LocalDate dateMouvement,
                                    @NotNull(message = "Compte obligatoire") CompteTresorerie compte,
@@ -38,13 +42,18 @@ public class TresorerieService {
                                    @NotNull @Positive(message = "Le montant doit être positif") BigDecimal montant,
                                    @NotBlank(message = "Libellé obligatoire") String libelle,
                                    @NotBlank(message = "Compte de contrepartie obligatoire") String compteContrepartie,
-                                   String tiers, String reference) {
+                                   String tiers, String reference, JustificatifRef justificatif) {
+        public MouvementRequest(LocalDate dateMouvement, CompteTresorerie compte, Sens sens, BigDecimal montant,
+                                String libelle, String compteContrepartie, String tiers, String reference) {
+            this(dateMouvement, compte, sens, montant, libelle, compteContrepartie, tiers, reference, null);
+        }
     }
 
     public record MouvementDto(Long id, LocalDate dateMouvement, CompteTresorerie compte, Sens sens,
                                BigDecimal montant, String libelle, String compteContrepartie,
                                String compteContrepartieLibelle, String tiers, String reference, String source,
-                               Long sourceId, BigDecimal soldeApres, String createdBy) {
+                               Long sourceId, BigDecimal soldeApres, JustificatifRef justificatif,
+                               String createdBy) {
     }
 
     public record Journal(CompteTresorerie compte, BigDecimal soldeInitial, BigDecimal totalEntrees,
@@ -156,6 +165,7 @@ public class TresorerieService {
         m.setCompteContrepartie(req.compteContrepartie());
         m.setTiers(req.tiers());
         m.setReference(req.reference());
+        m.setJustificatif(justificatifs.pieceJointe(req.justificatif()));
     }
 
     /** Génère l'écriture comptable du mouvement dans le journal de caisse ou de banque. */
@@ -173,6 +183,6 @@ public class TresorerieService {
     private MouvementDto toDto(MouvementTresorerie m, String contrepartieLibelle, BigDecimal soldeApres) {
         return new MouvementDto(m.getId(), m.getDateMouvement(), m.getCompte(), m.getSens(), m.getMontant(),
                 m.getLibelle(), m.getCompteContrepartie(), contrepartieLibelle, m.getTiers(), m.getReference(),
-                m.getSource(), m.getSourceId(), soldeApres, m.getCreatedBy());
+                m.getSource(), m.getSourceId(), soldeApres, PieceJointe.ref(m.getJustificatif()), m.getCreatedBy());
     }
 }

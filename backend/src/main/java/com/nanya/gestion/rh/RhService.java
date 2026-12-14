@@ -1,5 +1,7 @@
 package com.nanya.gestion.rh;
 
+import com.nanya.gestion.justificatif.JustificatifService;
+import com.nanya.gestion.justificatif.PieceJointe;
 import com.nanya.gestion.common.ApiException;
 import com.nanya.gestion.common.Money;
 import com.nanya.gestion.common.Periode;
@@ -49,6 +51,7 @@ public class RhService {
     private final EmployeRepository employeRepo;
     private final CongeRepository congeRepo;
     private final AvanceRepository avanceRepo;
+    private final JustificatifService justificatifs;
     private final BulletinRepository bulletinRepo;
     private final ParametreService parametres;
     private final ComptaService comptaService;
@@ -271,10 +274,11 @@ public class RhService {
         a.setMoisRetenue(req.moisRetenue());
         a.setPayeeVia(req.payeeVia());
         a.setMotif(req.motif());
+        a.setJustificatif(justificatifs.pieceJointe(req.justificatif()));
         a = avanceRepo.save(a);
         tresorerieService.upsertAuto(SOURCE_AVANCE, a.getId(), new MouvementRequest(a.getDateAvance(), a.getPayeeVia(),
                 Sens.SORTIE, a.getMontant(), "Avance sur salaire - " + e.getNomComplet(), "421",
-                e.getNomComplet(), e.getMatricule()));
+                e.getNomComplet(), e.getMatricule(), PieceJointe.ref(a.getJustificatif())));
         avanceRepo.flush();
         recalculerSiBrouillon(e.getId(), a.getMoisRetenue());
         if (ancienEmploye != null && (!ancienEmploye.equals(e.getId()) || !ancienMois.equals(a.getMoisRetenue()))) {

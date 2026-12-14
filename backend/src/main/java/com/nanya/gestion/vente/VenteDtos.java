@@ -1,5 +1,6 @@
 package com.nanya.gestion.vente;
 
+import com.nanya.gestion.justificatif.JustificatifRef;
 import com.nanya.gestion.transport.TransportDtos.Ref;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -22,13 +23,20 @@ public final class VenteDtos {
                                    String numeroCompte, String usine, String personneTitre, String personneNom,
                                    @NotBlank(message = "Référence obligatoire") String reference,
                                    @NotNull @Positive(message = "Montant invalide") BigDecimal montant,
-                                   String observations) {
+                                   String observations, JustificatifRef justificatif) {
+        public VersementRequest(LocalDate dateVersement, Versement.TypeVersement typeVersement, String numeroCompte,
+                                String usine, String personneTitre, String personneNom, String reference,
+                                BigDecimal montant, String observations) {
+            this(dateVersement, typeVersement, numeroCompte, usine, personneTitre, personneNom, reference, montant,
+                    observations, null);
+        }
     }
 
     public record VersementDto(Long id, LocalDate dateVersement, Versement.TypeVersement typeVersement,
                                String numeroCompte, String usine, String personneTitre, String personneNom,
                                String reference, BigDecimal montant, BigDecimal montantCommande,
-                               BigDecimal solde, String observations, String createdBy) {
+                               BigDecimal solde, String observations, JustificatifRef justificatif,
+                               String createdBy) {
     }
 
     // ----------------------------------------------------------------- bons de commande

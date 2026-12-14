@@ -3,6 +3,8 @@ package com.nanya.gestion.transport;
 import com.nanya.gestion.common.BaseEntity;
 import com.nanya.gestion.referentiel.Camion;
 import jakarta.persistence.Column;
+import com.nanya.gestion.justificatif.PieceJointe;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.ManyToOne;
@@ -38,4 +40,8 @@ public class Incident extends BaseEntity {
 
     @Column(precision = 18, scale = 2)
     private BigDecimal depenses = BigDecimal.ZERO;
+
+    /** Reçu, facture ou bordereau joint (photo ou PDF). */
+    @Embedded
+    private PieceJointe justificatif;
 }

@@ -9,6 +9,8 @@ import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Embeddable;
+import com.nanya.gestion.justificatif.PieceJointe;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -79,6 +81,8 @@ public class Voyage extends BaseEntity {
         private String libelle;
         @Column(precision = 18, scale = 2)
         private BigDecimal montant;
+        @Embedded
+        private PieceJointe justificatif;
     }
 
     @Column(nullable = false, unique = true, length = 30)

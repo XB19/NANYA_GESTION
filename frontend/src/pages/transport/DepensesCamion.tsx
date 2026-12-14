@@ -1,10 +1,12 @@
 import { Col, DatePicker, Form, Input, Radio, Row, Select, Table, Tag } from 'antd';
 import dayjs from 'dayjs';
 import CrudPage from '../../components/CrudPage';
+import { JustificatifInput, JustificatifLink } from '../../components/Justificatif';
+
 import Money from '../../components/Money';
 import { MoneyInput } from '../../components/fields';
 import { useOptions } from '../../hooks/useApi';
-import type { Ref } from '../../api/types';
+import type { JustificatifRef, Ref } from '../../api/types';
 import { date, sum } from '../../utils/format';
 import { CATEGORIE_DEPENSE, COMPTE_TRESO, opts } from '../../utils/labels';
 
@@ -18,6 +20,7 @@ interface Depense {
   fournisseur?: string;
   reference?: string;
   payeVia: 'CAISSE' | 'BANQUE';
+  justificatif?: JustificatifRef;
 }
 
 function DepenseForm() {
@@ -55,6 +58,9 @@ function DepenseForm() {
         <Form.Item name="payeVia" label="Payé par">
           <Radio.Group options={opts(COMPTE_TRESO)} optionType="button" />
         </Form.Item>
+      </Col>
+      <Col span={24}>
+        <Form.Item name="justificatif" label="Reçu / facture"><JustificatifInput /></Form.Item>
       </Col>
     </Row>
   );
@@ -95,12 +101,13 @@ export default function DepensesCamion() {
         { title: 'Réf.', dataIndex: 'reference' },
         { title: 'Payé par', dataIndex: 'payeVia', render: (v) => COMPTE_TRESO[v] },
         { title: 'Montant', dataIndex: 'montant', align: 'right', render: (v) => <Money value={v} /> },
+        { title: 'Reçu', dataIndex: 'justificatif', align: 'center', render: (j) => <JustificatifLink value={j} /> },
       ]}
       tableSummary={(rows) => (
         <Table.Summary.Row>
           <Table.Summary.Cell index={0} colSpan={7}>Total</Table.Summary.Cell>
           <Table.Summary.Cell index={7} align="right"><Money value={sum([...rows], (r) => r.montant)} /></Table.Summary.Cell>
-          <Table.Summary.Cell index={8} />
+          <Table.Summary.Cell index={8} colSpan={2} />
         </Table.Summary.Row>
       )}
     />

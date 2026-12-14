@@ -3,6 +3,8 @@ package com.nanya.gestion.rh;
 import com.nanya.gestion.common.BaseEntity;
 import com.nanya.gestion.tresorerie.MouvementTresorerie.CompteTresorerie;
 import jakarta.persistence.Column;
+import com.nanya.gestion.justificatif.PieceJointe;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -38,4 +40,8 @@ public class AvanceSalaire extends BaseEntity {
 
     @Column(length = 300)
     private String motif;
+
+    /** Reçu, facture ou bordereau joint (photo ou PDF). */
+    @Embedded
+    private PieceJointe justificatif;
 }

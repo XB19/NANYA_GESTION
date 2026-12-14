@@ -7,6 +7,8 @@ import MonthFilter, { currentMonth } from '../../components/MonthFilter';
 import StatCard from '../../components/StatCard';
 import Money from '../../components/Money';
 import { MoneyInput } from '../../components/fields';
+import { JustificatifInput, JustificatifLink } from '../../components/Justificatif';
+import type { JustificatifRef } from '../../api/types';
 import { useApi, useOptions } from '../../hooks/useApi';
 import { api, errorMessage } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
@@ -27,6 +29,7 @@ interface Mouvement {
   reference?: string;
   source: string;
   soldeApres: number;
+  justificatif?: JustificatifRef;
   createdBy?: string;
 }
 
@@ -138,6 +141,7 @@ export default function Tresorerie() {
             { title: 'Entrée', key: 'in', align: 'right', render: (_, r) => r.sens === 'ENTREE' ? <span className="num pos">{fcfa(r.montant)}</span> : '' },
             { title: 'Sortie', key: 'out', align: 'right', render: (_, r) => r.sens === 'SORTIE' ? <span className="num neg">{fcfa(r.montant)}</span> : '' },
             { title: 'Solde', dataIndex: 'soldeApres', align: 'right', render: (v) => <Money value={v} strong /> },
+            { title: 'Pièce', dataIndex: 'justificatif', align: 'center', render: (jf) => <JustificatifLink value={jf} /> },
             {
               title: '', key: 'a', align: 'right',
               render: (_, r) => writable && r.source === 'MANUEL' && (
@@ -169,6 +173,7 @@ export default function Tresorerie() {
             </Col>
             <Col span={12}><Form.Item name="tiers" label="Tiers"><Input /></Form.Item></Col>
             <Col span={12}><Form.Item name="reference" label="Référence / pièce"><Input /></Form.Item></Col>
+            <Col span={24}><Form.Item name="justificatif" label="Reçu / pièce justificative"><JustificatifInput /></Form.Item></Col>
           </Row>
         </Form>
       </Modal>

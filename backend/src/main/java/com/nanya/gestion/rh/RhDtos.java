@@ -1,5 +1,7 @@
 package com.nanya.gestion.rh;
 
+import com.nanya.gestion.justificatif.JustificatifRef;
+import com.nanya.gestion.justificatif.PieceJointe;
 import com.nanya.gestion.tresorerie.MouvementTresorerie.CompteTresorerie;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
@@ -48,14 +50,21 @@ public final class RhDtos {
                                 @NotNull @Positive(message = "Montant invalide") BigDecimal montant,
                                 @NotBlank @Pattern(regexp = MOIS_REGEX, message = "Mois au format AAAA-MM") String moisRetenue,
                                 @NotNull CompteTresorerie payeeVia,
-                                String motif) {
+                                String motif,
+                                JustificatifRef justificatif) {
+        public AvanceRequest(Long employeId, LocalDate dateAvance, BigDecimal montant, String moisRetenue,
+                             CompteTresorerie payeeVia, String motif) {
+            this(employeId, dateAvance, montant, moisRetenue, payeeVia, motif, null);
+        }
     }
 
     public record AvanceDto(Long id, Long employeId, String employeNom, LocalDate dateAvance, BigDecimal montant,
-                            String moisRetenue, CompteTresorerie payeeVia, String motif, String createdBy) {
+                            String moisRetenue, CompteTresorerie payeeVia, String motif, JustificatifRef justificatif,
+                            String createdBy) {
         static AvanceDto from(AvanceSalaire a) {
             return new AvanceDto(a.getId(), a.getEmploye().getId(), a.getEmploye().getNomComplet(), a.getDateAvance(),
-                    a.getMontant(), a.getMoisRetenue(), a.getPayeeVia(), a.getMotif(), a.getCreatedBy());
+                    a.getMontant(), a.getMoisRetenue(), a.getPayeeVia(), a.getMotif(),
+                    PieceJointe.ref(a.getJustificatif()), a.getCreatedBy());
         }
     }
 

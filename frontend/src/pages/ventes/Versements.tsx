@@ -1,8 +1,11 @@
 import { Col, DatePicker, Form, Input, Row, Select, Table, Tag } from 'antd';
 import dayjs from 'dayjs';
 import CrudPage from '../../components/CrudPage';
+import { JustificatifInput, JustificatifLink } from '../../components/Justificatif';
+
 import Money from '../../components/Money';
 import { MoneyInput } from '../../components/fields';
+import type { JustificatifRef } from '../../api/types';
 import { date, sum } from '../../utils/format';
 import { TYPE_VERSEMENT, opts } from '../../utils/labels';
 
@@ -19,6 +22,7 @@ export interface VersementRow {
   montantCommande: number;
   solde: number;
   observations?: string;
+  justificatif?: JustificatifRef;
 }
 
 export default function Versements() {
@@ -63,6 +67,9 @@ export default function Versements() {
           <Col span={12}>
             <Form.Item name="montant" label="Montant versé" rules={[{ required: true }]}><MoneyInput /></Form.Item>
           </Col>
+          <Col span={12}>
+            <Form.Item name="justificatif" label="Bordereau / reçu de versement"><JustificatifInput /></Form.Item>
+          </Col>
           <Col span={24}>
             <Form.Item name="observations" label="Observations"><Input.TextArea rows={2} /></Form.Item>
           </Col>
@@ -89,6 +96,7 @@ export default function Versements() {
         { title: 'Montant versé', dataIndex: 'montant', align: 'right', render: (v) => <Money value={v} strong /> },
         { title: 'Commandé', dataIndex: 'montantCommande', align: 'right', render: (v) => <Money value={v} /> },
         { title: 'Disponible', dataIndex: 'solde', align: 'right', render: (v) => <Money value={v} signed /> },
+        { title: 'Reçu', dataIndex: 'justificatif', align: 'center', render: (j) => <JustificatifLink value={j} /> },
       ]}
       tableSummary={(rows) => (
         <Table.Summary.Row>
@@ -96,7 +104,7 @@ export default function Versements() {
           <Table.Summary.Cell index={6} align="right"><Money value={sum([...rows], (r) => r.montant)} /></Table.Summary.Cell>
           <Table.Summary.Cell index={7} align="right"><Money value={sum([...rows], (r) => r.montantCommande)} /></Table.Summary.Cell>
           <Table.Summary.Cell index={8} align="right"><Money value={sum([...rows], (r) => r.solde)} /></Table.Summary.Cell>
-          <Table.Summary.Cell index={9} />
+          <Table.Summary.Cell index={9} colSpan={2} />
         </Table.Summary.Row>
       )}
     />

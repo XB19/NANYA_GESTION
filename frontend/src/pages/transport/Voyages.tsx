@@ -1,7 +1,9 @@
 import { Button, Card, Col, DatePicker, Divider, Form, Input, InputNumber, Row, Select, Space, Switch, Table, Tag, Tooltip, Typography, type FormInstance } from 'antd';
-import { DeleteOutlined, PlusOutlined, WarningOutlined } from '@ant-design/icons';
+import { DeleteOutlined, PaperClipOutlined, PlusOutlined, WarningOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import CrudPage from '../../components/CrudPage';
+import { JustificatifInput } from '../../components/Justificatif';
+
 import Money from '../../components/Money';
 import StatCard from '../../components/StatCard';
 import { useOptions } from '../../hooks/useApi';
@@ -147,11 +149,14 @@ function VoyageForm({ form }: { form: FormInstance }) {
               <>
                 {fields.map((f) => (
                   <Space key={f.key} align="start" style={{ display: 'flex' }}>
-                    <Form.Item name={[f.name, 'type']} rules={[{ required: true }]} style={{ width: 170 }}>
+                    <Form.Item name={[f.name, 'type']} rules={[{ required: true }]} style={{ width: 160 }}>
                       <Select options={opts(CHARGE)} />
                     </Form.Item>
-                    <Form.Item name={[f.name, 'montant']} style={{ width: 130 }}>
+                    <Form.Item name={[f.name, 'montant']} style={{ width: 120 }}>
                       <InputNumber {...money} placeholder="Montant" />
+                    </Form.Item>
+                    <Form.Item name={[f.name, 'justificatif']}>
+                      <JustificatifInput compact />
                     </Form.Item>
                     <Button type="text" danger icon={<DeleteOutlined />} onClick={() => remove(f.name)} />
                   </Space>
@@ -288,9 +293,19 @@ export default function Voyages() {
           title: 'Reçus', dataIndex: 'recusComplets', align: 'center',
           filters: [{ value: true, text: 'Revenus' }, { value: false, text: 'Manquants' }],
           onFilter: (val, r) => r.recusComplets === val,
-          render: (ok, r) => ok ? <Tag color="green">OK</Tag> : (
-            <Tooltip title={`Reçus manquants : ${r.recusManquants || 'non précisé'}`}><Tag color="orange" icon={<WarningOutlined />} style={{ marginInlineEnd: 0 }} /></Tooltip>
-          ),
+          render: (ok, r) => {
+            const joints = r.charges.filter((c) => c.justificatif).length;
+            return (
+              <Space size={4}>
+                {ok ? <Tag color="green" style={{ marginInlineEnd: 0 }}>OK</Tag> : (
+                  <Tooltip title={`Reçus manquants : ${r.recusManquants || 'non précisé'}`}><Tag color="orange" icon={<WarningOutlined />} style={{ marginInlineEnd: 0 }} /></Tooltip>
+                )}
+                {r.charges.length > 0 && (
+                  <Tooltip title="Charges avec reçu joint"><span style={{ fontSize: 12, color: '#64748b' }}><PaperClipOutlined /> {joints}/{r.charges.length}</span></Tooltip>
+                )}
+              </Space>
+            );
+          },
         },
       ]}
       tableSummary={(rows) => (

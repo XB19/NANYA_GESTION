@@ -4,6 +4,7 @@ import com.nanya.gestion.common.Money;
 import com.nanya.gestion.compta.ComptaService;
 import com.nanya.gestion.compta.EcritureDtos.LigneRequest;
 import com.nanya.gestion.compta.JournalCode;
+import com.nanya.gestion.justificatif.PieceJointe;
 import com.nanya.gestion.tresorerie.MouvementTresorerie.CompteTresorerie;
 import com.nanya.gestion.tresorerie.MouvementTresorerie.Sens;
 import com.nanya.gestion.tresorerie.TresorerieService;
@@ -94,7 +95,7 @@ class TransportComptabilite {
         if (Money.nz(i.getDepenses()).signum() > 0) {
             tresorerie.upsertAuto(SRC_INCIDENT, i.getId(), new MouvementRequest(i.getDateIncident(), CompteTresorerie.CAISSE,
                     Sens.SORTIE, i.getDepenses(), "Incident " + i.getCamion().getPlaqueTete() + " : " + i.getMotif(),
-                    "658", i.getCamion().getPlaqueTete(), null));
+                    "658", i.getCamion().getPlaqueTete(), null, PieceJointe.ref(i.getJustificatif())));
         } else {
             tresorerie.deleteAuto(SRC_INCIDENT, i.getId());
         }
@@ -110,7 +111,7 @@ class TransportComptabilite {
                 + " - " + plaque;
         tresorerie.upsertAuto(SRC_DEPENSE, d.getId(), new MouvementRequest(d.getDateDepense(),
                 d.getPayeVia() == null ? CompteTresorerie.CAISSE : d.getPayeVia(), Sens.SORTIE, d.getMontant(), lib,
-                compteDepense(d.getCategorie()), d.getFournisseur(), d.getReference()));
+                compteDepense(d.getCategorie()), d.getFournisseur(), d.getReference(), PieceJointe.ref(d.getJustificatif())));
     }
 
     void supprimerDepense(Long id) {

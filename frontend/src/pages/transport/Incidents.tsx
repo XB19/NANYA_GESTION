@@ -1,10 +1,12 @@
 import { Col, DatePicker, Form, Input, Row, Select, Table } from 'antd';
 import dayjs from 'dayjs';
 import CrudPage from '../../components/CrudPage';
+import { JustificatifInput, JustificatifLink } from '../../components/Justificatif';
+
 import Money from '../../components/Money';
 import { MoneyInput } from '../../components/fields';
 import { useApi, useOptions } from '../../hooks/useApi';
-import type { Ref, Voyage } from '../../api/types';
+import type { JustificatifRef, Ref, Voyage } from '../../api/types';
 import { date, sum } from '../../utils/format';
 
 interface Incident {
@@ -16,6 +18,7 @@ interface Incident {
   motif: string;
   description?: string;
   depenses: number;
+  justificatif?: JustificatifRef;
   createdBy?: string;
 }
 
@@ -54,6 +57,9 @@ function IncidentForm() {
       <Col span={24}>
         <Form.Item name="description" label="Description"><Input.TextArea rows={3} /></Form.Item>
       </Col>
+      <Col span={24}>
+        <Form.Item name="justificatif" label="Reçu des dépenses"><JustificatifInput /></Form.Item>
+      </Col>
     </Row>
   );
 }
@@ -88,12 +94,13 @@ export default function Incidents() {
         { title: 'Motif', dataIndex: 'motif', render: (v) => <strong>{v}</strong> },
         { title: 'Description', dataIndex: 'description', ellipsis: true },
         { title: 'Dépenses', dataIndex: 'depenses', align: 'right', render: (v) => <Money value={v} /> },
+        { title: 'Reçu', dataIndex: 'justificatif', align: 'center', render: (j) => <JustificatifLink value={j} /> },
       ]}
       tableSummary={(rows) => (
         <Table.Summary.Row>
           <Table.Summary.Cell index={0} colSpan={6}>Total</Table.Summary.Cell>
           <Table.Summary.Cell index={6} align="right"><Money value={sum([...rows], (r) => r.depenses)} /></Table.Summary.Cell>
-          <Table.Summary.Cell index={7} />
+          <Table.Summary.Cell index={7} colSpan={2} />
         </Table.Summary.Row>
       )}
     />

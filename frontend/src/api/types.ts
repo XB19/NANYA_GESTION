@@ -12,6 +12,12 @@ export interface User {
   doitChangerMotDePasse: boolean;
 }
 
+/** Reçu / facture joint à une opération. */
+export interface JustificatifRef {
+  id: number;
+  nom: string;
+}
+
 export interface Ref {
   id: number;
   label: string;
@@ -37,7 +43,7 @@ export interface Voyage {
   client?: Ref;
   intermediaire?: Ref;
   recettes: { designation?: string; quantite?: number; prixUnitaire?: number; montant?: number }[];
-  charges: { type: ChargeType; libelle?: string; montant: number }[];
+  charges: { type: ChargeType; libelle?: string; montant: number; justificatif?: JustificatifRef }[];
   tonnage: number;
   totalRecettes: number;
   totalCharges: number;
