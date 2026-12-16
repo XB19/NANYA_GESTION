@@ -21,6 +21,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Predicate;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
@@ -81,6 +83,10 @@ public class ComptaService {
     }
 
     private void addLignes(Ecriture e, List<LigneRequest> lignes) {
+        addLignes(e, lignes, compteRepo::existsByNumero);
+    }
+
+    private void addLignes(Ecriture e, List<LigneRequest> lignes, Predicate<String> compteExiste) {
         if (lignes.size() < 2) {
             throw ApiException.badRequest("Une écriture doit comporter au moins deux lignes");
         }
@@ -95,7 +101,7 @@ public class ComptaService {
             if (d.signum() > 0 && c.signum() > 0) {
                 throw ApiException.badRequest("Une ligne ne peut pas être à la fois au débit et au crédit");
             }
-            if (!compteRepo.existsByNumero(lr.compte())) {
+            if (!compteExiste.test(lr.compte())) {
                 throw ApiException.badRequest("Le compte " + lr.compte() + " n'existe pas dans le plan comptable");
             }
             LigneEcriture l = new LigneEcriture();
@@ -132,6 +138,38 @@ public class ComptaService {
         e.setLibelle(libelle);
         addLignes(e, lignes);
         return ecritureRepo.save(e);
+    }
+
+    /**
+     * Écriture reprise d'un autre logiciel (import Sage) : plusieurs écritures par import, mêmes contrôles
+     * que la saisie (équilibre, comptes du plan) ; comptesConnus évite une requête par ligne.
+     */
+    @Transactional
+    public Ecriture creerEcritureImportee(String source, Long sourceId, LocalDate date, JournalCode journal,
+                                         String piece, String libelle, List<LigneRequest> lignes,
+                                         Set<String> comptesConnus) {
+        Ecriture e = new Ecriture();
+        e.setSource(source);
+        e.setSourceId(sourceId);
+        e.setDateEcriture(date);
+        e.setJournal(journal);
+        e.setNumeroPiece(tronquer(piece, 60));
+        e.setLibelle(tronquer(libelle == null || libelle.isBlank() ? "Écriture importée" : libelle.trim(), 250));
+        addLignes(e, lignes.stream().map(l -> new LigneRequest(l.compte(), tronquer(l.libelle(), 250), l.debit(), l.credit()))
+                .toList(), comptesConnus::contains);
+        return ecritureRepo.save(e);
+    }
+
+    /** Supprime toutes les écritures d'une origine (par exemple un import Sage) ; renvoie leur nombre. */
+    @Transactional
+    public int supprimerParSource(String source, Long sourceId) {
+        List<Ecriture> list = ecritureRepo.findBySourceAndSourceId(source, sourceId);
+        ecritureRepo.deleteAll(list);
+        return list.size();
+    }
+
+    private static String tronquer(String s, int max) {
+        return s == null || s.length() <= max ? s : s.substring(0, max);
     }
 
     @Transactional

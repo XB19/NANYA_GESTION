@@ -84,6 +84,7 @@ export const SOURCE: Record<string, string> = {
   PAIEMENT_SALAIRE: 'Paiement salaire',
   INCIDENT: 'Incident',
   DEPENSE_CAMION: 'Dépense camion',
+  SAGE: 'Import Sage',
 };
 
 export const sourceLabel = (s: string) => SOURCE[s] ?? (s.startsWith('VOYAGE_') ? 'Frais de voyage' : s);

@@ -17,4 +17,8 @@ public interface EcritureRepository extends JpaRepository<Ecriture, Long> {
                           @Param("journal") JournalCode journal);
 
     Optional<Ecriture> findFirstBySourceAndSourceId(String source, Long sourceId);
+
+    List<Ecriture> findBySourceAndSourceId(String source, Long sourceId);
+
+    long countByDateEcritureBetweenAndSourceNot(LocalDate debut, LocalDate fin, String source);
 }

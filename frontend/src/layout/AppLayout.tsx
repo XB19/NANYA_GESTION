@@ -49,6 +49,7 @@ export default function AppLayout() {
           { key: '/compta/balance', label: 'Balance' },
           { key: '/compta/resultat', label: 'Compte de résultat' },
           { key: '/compta/plan', label: 'Plan comptable' },
+          ...(canRead('comptaDetail') ? [{ key: '/compta/import-sage', label: 'Import Sage' }] : []),
         ],
       },
       ...(canRead('paie') ? [{

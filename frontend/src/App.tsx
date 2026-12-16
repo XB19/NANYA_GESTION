@@ -20,6 +20,7 @@ import GrandLivre from './pages/compta/GrandLivre';
 import Balance from './pages/compta/Balance';
 import CompteResultat from './pages/compta/CompteResultat';
 import PlanComptable from './pages/compta/PlanComptable';
+import ImportSage from './pages/compta/ImportSage';
 import Employes from './pages/rh/Employes';
 import Conges from './pages/rh/Conges';
 import Avances from './pages/rh/Avances';
@@ -62,6 +63,7 @@ export default function App() {
         <Route path="compta/balance" element={<Balance />} />
         <Route path="compta/resultat" element={<CompteResultat />} />
         <Route path="compta/plan" element={<PlanComptable />} />
+        {canRead('comptaDetail') && <Route path="compta/import-sage" element={<ImportSage />} />}
         {canRead('rh') && <Route path="rh/employes" element={<Employes />} />}
         {canRead('rh') && <Route path="rh/conges" element={<Conges />} />}
         {canRead('paie') && <Route path="rh/avances" element={<Avances />} />}
