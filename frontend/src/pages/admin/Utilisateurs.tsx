@@ -44,7 +44,7 @@ export default function Utilisateurs() {
   return (
     <CrudPage<User>
       title="Utilisateurs"
-      subtitle="Saisie : caissière, logisticien, comptable — Supervision : DAF, responsable opération, gérant"
+      subtitle="Saisie : caissière, transport, comptable — Supervision : DAF, responsable opération, gérant"
       endpoint="/users"
       module="admin"
       entityLabel="utilisateur"

@@ -22,5 +22,8 @@ public interface BonCommandeRepository extends JpaRepository<BonCommande, Long> 
 
     boolean existsByNumero(String numero);
 
+    @Query("select c.numero from BonCommande c where c.numero like :motif")
+    List<String> numerosLike(@Param("motif") String motif);
+
     boolean existsByVersementId(Long versementId);
 }

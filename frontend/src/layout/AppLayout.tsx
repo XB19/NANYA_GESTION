@@ -27,7 +27,7 @@ export default function AppLayout() {
           { key: '/transport/voyages', label: 'Voyages' },
           { key: '/transport/incidents', label: 'Incidents de route' },
           { key: '/transport/depenses', label: 'Dépenses camions' },
-          { key: '/transport/situation', label: 'Situation mensuelle' },
+          { key: '/transport/situation', label: 'Situation (mois / année)' },
         ],
       },
       {
@@ -36,7 +36,8 @@ export default function AppLayout() {
           { key: '/ventes/commandes', label: 'Bons de commande' },
           { key: '/ventes/chargements', label: 'Bons de chargement' },
           { key: '/ventes/enlevements', label: "Bons d'enlèvement" },
-          { key: '/ventes/situation', label: 'Situation du mois' },
+          { key: '/ventes/prix-standard', label: 'Prix standard (État)' },
+          { key: '/ventes/situation', label: 'Situation (mois / année)' },
         ],
       },
       ...(canRead('tresorerie') ? [{ key: '/tresorerie', icon: <WalletOutlined />, label: 'Trésorerie' }] : []),

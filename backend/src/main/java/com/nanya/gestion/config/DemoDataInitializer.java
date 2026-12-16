@@ -76,6 +76,7 @@ public class DemoDataInitializer implements ApplicationRunner {
     private final VenteService ventes;
     private final RhService rh;
     private final TresorerieService tresorerie;
+    private final com.nanya.gestion.vente.PrixStandardRepository prixStandard;
 
     private final Random rnd = new Random(42);
 
@@ -114,6 +115,12 @@ public class DemoDataInitializer implements ApplicationRunner {
                 Sens.ENTREE, new BigDecimal("25000000"), "Apport en capital", "101", "Associés", "APPORT-01"));
         tresorerie.create(new MouvementRequest(YearMonth.now().minusMonths(6).atDay(2), CompteTresorerie.CAISSE,
                 Sens.ENTREE, new BigDecimal("3000000"), "Alimentation caisse", "585", null, "VIR-CAISSE-01"));
+
+        com.nanya.gestion.vente.PrixStandard ps = new com.nanya.gestion.vente.PrixStandard();
+        ps.setDateEffet(YearMonth.now().minusMonths(6).atDay(1));
+        ps.setPrixTonne(new BigDecimal("87000"));
+        ps.setObservations("Prix fixé par l'État (démo)");
+        prixStandard.save(ps);
 
         YearMonth courant = YearMonth.now();
         int numBon = 1;
@@ -154,7 +161,7 @@ public class DemoDataInitializer implements ApplicationRunner {
                         "TG005 01010 0012345678", "CIMTOGO", "Gérant", "Nana AMEGAN",
                         "VRS-" + ym + "-" + (k + 1), montant, null));
                 BigDecimal qte = montant.divide(new BigDecimal("72000"), 0, java.math.RoundingMode.DOWN);
-                CommandeDto cmd = ventes.saveCommande(null, new CommandeRequest(d, "BC-" + (1000 + numBon), v.id(),
+                CommandeDto cmd = ventes.saveCommande(null, new CommandeRequest(d, null, v.id(),
                         "Ciment CPJ 42.5 - sac 50 kg", qte, montant, null));
                 BigDecimal reste = qte;
                 for (int b = 0; b < 3 && reste.signum() > 0; b++) {

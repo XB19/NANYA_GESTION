@@ -1,4 +1,6 @@
-import { Col, DatePicker, Form, Input, Row, Select, Table } from 'antd';
+import { Alert, Col, DatePicker, Form, Input, Row, Select, Table } from 'antd';
+import TamponAlerte from '../../components/TamponAlerte';
+import TiersSelect, { tiersRequest } from '../../components/TiersSelect';
 import dayjs from 'dayjs';
 import CrudPage from '../../components/CrudPage';
 import Money from '../../components/Money';
@@ -31,6 +33,12 @@ function EnlevementForm() {
   const { data: chargements } = useApi<ChargementRow[]>('/ventes/chargements', { tout: true }, []);
   const q = Form.useWatch('quantite');
   const p = Form.useWatch('prixLivre');
+  const dateE = Form.useWatch('dateEnlevement');
+  const region = Form.useWatch('region');
+  const jour = dateE ? dayjs(dateE).format('YYYY-MM-DD') : undefined;
+  const { data: std } = useApi<{ prixTonne: number | null }>('/ventes/prix-standard-applicable', { date: jour, region: region || undefined });
+  const standard = std?.prixTonne ?? null;
+  const ecart = standard != null && p ? (p - standard) * (q ?? 0) : null;
 
   return (
     <Row gutter={16}>
@@ -50,7 +58,7 @@ function EnlevementForm() {
       </Col>
       <Col span={12}>
         <Form.Item name="clientId" label="Client déchargé à la destination" rules={[{ required: true }]}>
-          <Select showSearch optionFilterProp="label" options={clients}
+          <TiersSelect allowClear={false} options={clients}
             onChange={(id) => {
               const c = clients.find((o) => o.value === id);
               if (c?.raw.region && !form.getFieldValue('region')) form.setFieldValue('region', c.raw.region);
@@ -74,6 +82,17 @@ function EnlevementForm() {
           <div className="num" style={{ paddingTop: 5, fontWeight: 600 }}>{fcfa((q ?? 0) * (p ?? 0))}</div>
         </Form.Item>
       </Col>
+      <Col span={24}>
+        {standard == null ? (
+          <Alert type="warning" showIcon message="Aucun prix standard en vigueur à cette date : cette vente ne sera pas comptée dans le solde tampon."
+            description="Renseignez le prix fixé par l'État dans Vente de marchandises > Prix standard (État)." />
+        ) : (
+          <Alert showIcon type={ecart == null || ecart === 0 ? 'info' : ecart > 0 ? 'success' : 'warning'}
+            message={<>Prix standard : <strong>{fcfa(standard)} / t</strong>
+              {ecart != null && ecart !== 0 && <> — {ecart > 0 ? 'surplus mis au tampon' : 'remise prise sur le tampon'} : <strong>{fcfa(Math.abs(ecart))}</strong></>}
+              {ecart === 0 && <> — vendu au prix standard</>}</>} />
+        )}
+      </Col>
     </Row>
   );
 }
@@ -91,6 +110,8 @@ export default function Enlevements() {
       dateFields={['dateEnlevement']}
       defaults={() => ({ dateEnlevement: dayjs(), typeSac: '50 kg' })}
       toForm={(e) => ({ ...e, chargementId: e.chargement.id, clientId: e.client.id })}
+      toRequest={(v) => tiersRequest(v, 'clientId', 'clientNom')}
+      summary={() => <TamponAlerte />}
       searchText={(e) => `${e.numero} ${e.client.label} ${e.region ?? ''} ${e.plaqueTete} ${e.commande.label}`}
       form={() => <EnlevementForm />}
       csv={[

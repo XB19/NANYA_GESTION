@@ -22,10 +22,14 @@ export interface CommandeRow {
   observations?: string;
 }
 
-function CommandeForm() {
+function CommandeForm({ editing }: { editing: CommandeRow | null }) {
   const { data: versements } = useApi<VersementRow[]>('/ventes/versements', { tout: true }, []);
   const qte = Form.useWatch('quantite');
   const montant = Form.useWatch('montant');
+  const dateCmd = Form.useWatch('dateCommande');
+  const jour = dateCmd ? dayjs(dateCmd).format('YYYY-MM-DD') : undefined;
+  const { data: prochain } = useApi<{ numero: string }>(
+    editing ? null : '/ventes/commandes/prochain-numero', { date: jour });
   return (
     <Row gutter={16}>
       <Col span={8}>
@@ -34,7 +38,10 @@ function CommandeForm() {
         </Form.Item>
       </Col>
       <Col span={8}>
-        <Form.Item name="numero" label="Numéro du bon de commande" rules={[{ required: true }]}><Input /></Form.Item>
+        <Form.Item label="Numéro du bon de commande" tooltip="Attribué automatiquement à l'enregistrement">
+          <Input disabled value={editing ? editing.numero : (prochain?.numero ?? '…')}
+            addonAfter={editing ? undefined : 'auto'} />
+        </Form.Item>
       </Col>
       <Col span={8}>
         <Form.Item name="versementId" label="Versement associé">
@@ -76,7 +83,7 @@ export default function Commandes() {
       defaults={() => ({ dateCommande: dayjs() })}
       toForm={(c) => ({ ...c, versementId: c.versement?.id })}
       searchText={(c) => `${c.numero} ${c.produit ?? ''} ${c.versement?.label ?? ''}`}
-      form={() => <CommandeForm />}
+      form={(_, editing) => <CommandeForm editing={editing} />}
       csv={[
         { title: 'Date', value: (r) => date(r.dateCommande) },
         { title: 'Numéro', value: (r) => r.numero },

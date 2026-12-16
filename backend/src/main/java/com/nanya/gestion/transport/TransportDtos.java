@@ -51,7 +51,18 @@ public final class TransportDtos {
                                 List<@Valid ChargeDto> charges,
                                 boolean recusComplets,
                                 String recusManquants,
-                                String observations) {
+                                String observations,
+                                String clientNom,
+                                String intermediaireNom) {
+        public VoyageRequest(Voyage.Type type, Voyage.Portee portee, Voyage.Statut statut, Long camionId,
+                             Long chauffeurId, LocalDate dateDepart, LocalDate dateRetour, String lieuChargement,
+                             String lieuDechargement, Long clientId, Long intermediaireId, List<RecetteDto> recettes,
+                             List<ChargeDto> charges, boolean recusComplets, String recusManquants,
+                             String observations) {
+            this(type, portee, statut, camionId, chauffeurId, dateDepart, dateRetour, lieuChargement,
+                    lieuDechargement, clientId, intermediaireId, recettes, charges, recusComplets, recusManquants,
+                    observations, null, null);
+        }
     }
 
     public record VoyageDto(Long id, String reference, Voyage.Type type, Voyage.Portee portee, Voyage.Statut statut,
@@ -124,6 +135,13 @@ public final class TransportDtos {
                                      Map<ChargeType, BigDecimal> chargesParNature,
                                      Map<DepenseCamion.Categorie, BigDecimal> depensesParCategorie,
                                      List<CamionPerformance> camions,
-                                     List<VoyageDto> voyagesRecusManquants) {
+                                     List<VoyageDto> voyagesRecusManquants,
+                                     List<MoisResultat> parMois) {
+    }
+
+    /** Ligne du détail mois par mois (vue annuelle). {@code mois} au format AAAA-MM. */
+    public record MoisResultat(String mois, int nombreVoyages, BigDecimal tonnage, BigDecimal recettes,
+                               BigDecimal chargesVoyages, BigDecimal incidents, BigDecimal autresDepenses,
+                               BigDecimal totalDepenses, BigDecimal resultat, BigDecimal margePct) {
     }
 }

@@ -41,8 +41,9 @@ public final class VenteDtos {
 
     // ----------------------------------------------------------------- bons de commande
 
+    /** {@code numero} vide : attribué automatiquement (NNN/MM/AAAA) à la création. */
     public record CommandeRequest(@NotNull(message = "Date obligatoire") LocalDate dateCommande,
-                                  @NotBlank(message = "Numéro obligatoire") String numero,
+                                  String numero,
                                   Long versementId, String produit,
                                   @NotNull @Positive(message = "Quantité invalide") BigDecimal quantite,
                                   @NotNull @Positive(message = "Montant invalide") BigDecimal montant,
@@ -77,9 +78,14 @@ public final class VenteDtos {
                                     @NotBlank(message = "Numéro obligatoire") String numero,
                                     @NotNull(message = "Bon de chargement obligatoire") Long chargementId,
                                     @NotNull @Positive(message = "Quantité invalide") BigDecimal quantite,
-                                    @NotNull(message = "Client obligatoire") Long clientId,
+                                    Long clientId,
                                     String region, String typeSac,
-                                    @NotNull @Positive(message = "Prix livré invalide") BigDecimal prixLivre) {
+                                    @NotNull @Positive(message = "Prix livré invalide") BigDecimal prixLivre,
+                                    String clientNom) {
+        public EnlevementRequest(LocalDate dateEnlevement, String numero, Long chargementId, BigDecimal quantite,
+                                 Long clientId, String region, String typeSac, BigDecimal prixLivre) {
+            this(dateEnlevement, numero, chargementId, quantite, clientId, region, typeSac, prixLivre, null);
+        }
     }
 
     public record EnlevementDto(Long id, LocalDate dateEnlevement, String numero, Ref chargement, Ref commande,
@@ -103,6 +109,13 @@ public final class VenteDtos {
                                  BigDecimal prixUnitaireMoyen, BigDecimal montantTotalVerse,
                                  BigDecimal montantCommandes, BigDecimal quantiteCommandee,
                                  BigDecimal totalTransport, BigDecimal margeBrute,
-                                 List<TonnageRegion> tonnageParRegion, List<EtatTransportLigne> etatTransport) {
+                                 List<TonnageRegion> tonnageParRegion, List<EtatTransportLigne> etatTransport,
+                                 List<MoisVente> parMois) {
+    }
+
+    /** Ligne du détail mois par mois (vue annuelle). {@code mois} au format AAAA-MM. */
+    public record MoisVente(String mois, BigDecimal tonnage, BigDecimal chiffreAffaires, BigDecimal coutAchat,
+                            BigDecimal transport, BigDecimal margeBrute, BigDecimal montantVerse,
+                            BigDecimal montantCommandes, BigDecimal quantiteCommandee) {
     }
 }

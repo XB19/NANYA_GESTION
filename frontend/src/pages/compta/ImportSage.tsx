@@ -3,7 +3,7 @@ import {
   Alert, App, Button, Card, Checkbox, Col, Collapse, DatePicker, Descriptions, Empty, Popconfirm, Row, Segmented,
   Select, Space, Spin, Table, Tag, Typography, Upload,
 } from 'antd';
-import { CheckCircleOutlined, CloudUploadOutlined, DeleteOutlined, FileExcelOutlined, ImportOutlined, WarningOutlined } from '@ant-design/icons';
+import { ArrowRightOutlined, CheckCircleOutlined, CloudUploadOutlined, DeleteOutlined, FileExcelOutlined, ImportOutlined, WarningOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import PageHeader from '../../components/PageHeader';
 import Money from '../../components/Money';
@@ -248,7 +248,7 @@ export default function ImportSage() {
 
           <Row gutter={16}>
             <Col xs={24} xl={9}>
-              <Card bordered={false} title="Journaux Sage → journaux NANYA" style={{ marginBottom: 16 }}>
+              <Card bordered={false} title={<>Journaux Sage <ArrowRightOutlined style={{ fontSize: 12, margin: '0 6px', color: '#94a3b8' }} /> journaux NANYA</>} style={{ marginBottom: 16 }}>
                 <Table<JournalSage> rowKey="code" size="small" pagination={false} dataSource={analyse.journaux}
                   columns={[
                     { title: 'Code Sage', dataIndex: 'code', render: (c) => c ? <Tag>{c}</Tag> : <Typography.Text type="secondary">(sans code)</Typography.Text> },
@@ -265,7 +265,7 @@ export default function ImportSage() {
             </Col>
             <Col xs={24} xl={15}>
               <Card bordered={false} style={{ marginBottom: 16 }}
-                title="Comptes Sage → plan comptable NANYA"
+                title={<>Comptes Sage <ArrowRightOutlined style={{ fontSize: 12, margin: '0 6px', color: '#94a3b8' }} /> plan comptable NANYA</>}
                 extra={<Typography.Text type="secondary">{analyse.comptes.filter((c) => !planNumeros.has(comptes[c.numero] ?? c.suggestion)).length} compte(s) à créer</Typography.Text>}>
                 <Table<CompteSage> rowKey="numero" size="small" dataSource={analyse.comptes}
                   pagination={{ pageSize: 10, showSizeChanger: false }} scroll={{ x: 'max-content' }}

@@ -1,5 +1,6 @@
 package com.nanya.gestion.transport;
 
+import com.nanya.gestion.referentiel.TiersService;
 import com.nanya.gestion.common.ApiException;
 import com.nanya.gestion.common.Money;
 import com.nanya.gestion.common.Periode;
@@ -7,8 +8,6 @@ import com.nanya.gestion.justificatif.JustificatifService;
 import com.nanya.gestion.justificatif.PieceJointe;
 import com.nanya.gestion.referentiel.Camion;
 import com.nanya.gestion.referentiel.CamionRepository;
-import com.nanya.gestion.referentiel.ClientRepository;
-import com.nanya.gestion.referentiel.IntermediaireRepository;
 import com.nanya.gestion.rh.Employe;
 import com.nanya.gestion.rh.EmployeRepository;
 import com.nanya.gestion.transport.TransportDtos.CamionPerformance;
@@ -52,8 +51,7 @@ public class TransportService {
     private final DepenseCamionRepository depenseRepo;
     private final CamionRepository camionRepo;
     private final EmployeRepository employeRepo;
-    private final ClientRepository clientRepo;
-    private final IntermediaireRepository intermediaireRepo;
+    private final TiersService tiers;
     private final TransportComptabilite comptabilite;
     private final JustificatifService justificatifs;
 
@@ -88,10 +86,8 @@ public class TransportService {
         v.setDateRetour(req.dateRetour());
         v.setLieuChargement(req.lieuChargement());
         v.setLieuDechargement(req.lieuDechargement());
-        v.setClient(req.clientId() == null ? null
-                : clientRepo.findById(req.clientId()).orElseThrow(() -> ApiException.notFound("Client")));
-        v.setIntermediaire(req.intermediaireId() == null ? null
-                : intermediaireRepo.findById(req.intermediaireId()).orElseThrow(() -> ApiException.notFound("Intermédiaire")));
+        v.setClient(tiers.client(req.clientId(), req.clientNom()));
+        v.setIntermediaire(tiers.intermediaire(req.intermediaireId(), req.intermediaireNom()));
 
         v.getRecettes().clear();
         BigDecimal tonnage = BigDecimal.ZERO;
@@ -275,10 +271,16 @@ public class TransportService {
         }
 
         Acc global = new Acc(null, "TOTAL");
+        Map<java.time.YearMonth, Acc> parMois = new java.util.TreeMap<>();
+        for (java.time.YearMonth m = java.time.YearMonth.from(p.debut()); !m.isAfter(java.time.YearMonth.from(p.fin())); m = m.plusMonths(1)) {
+            parMois.put(m, new Acc(null, m.toString()));
+        }
+        java.util.function.Function<LocalDate, Acc> mois = dt -> parMois.computeIfAbsent(
+                java.time.YearMonth.from(dt), k -> new Acc(null, k.toString()));
         List<VoyageDto> recusManquants = new ArrayList<>();
         for (Voyage v : voyages) {
             Acc a = parCamion.computeIfAbsent(v.getCamion().getId(), k -> new Acc(k, v.getCamion().getPlaqueTete()));
-            for (Acc x : List.of(a, global)) {
+            for (Acc x : List.of(a, global, mois.apply(v.getDateDepart()))) {
                 x.voyages++;
                 if (v.getPortee() == Voyage.Portee.LOCAL) x.local++; else x.inter++;
                 x.tonnage = x.tonnage.add(Money.nz(v.getTonnage()));
@@ -304,10 +306,14 @@ public class TransportService {
             Acc a = parCamion.computeIfAbsent(i.getCamion().getId(), k -> new Acc(k, i.getCamion().getPlaqueTete()));
             a.incidents = a.incidents.add(Money.nz(i.getDepenses()));
             global.incidents = global.incidents.add(Money.nz(i.getDepenses()));
+            Acc mi = mois.apply(i.getDateIncident());
+            mi.incidents = mi.incidents.add(Money.nz(i.getDepenses()));
         }
         for (DepenseCamion d : depenses) {
             depensesParCategorie.merge(d.getCategorie(), d.getMontant(), BigDecimal::add);
             global.autres = global.autres.add(d.getMontant());
+            Acc md = mois.apply(d.getDateDepense());
+            md.autres = md.autres.add(d.getMontant());
             if (d.getCamion() != null) {
                 Acc a = parCamion.computeIfAbsent(d.getCamion().getId(), k -> new Acc(k, d.getCamion().getPlaqueTete()));
                 a.autres = a.autres.add(d.getMontant());
@@ -320,7 +326,12 @@ public class TransportService {
         return new SituationTransport(p.debut(), p.fin(), g.nombreVoyages(), g.toursLocal(), g.toursInter(),
                 g.tonnage(), g.recettes(), g.chargesVoyages(), g.incidents(), g.autresDepenses(), g.totalDepenses(),
                 g.resultat(), g.margePct(), recettesParType, chargesParType, chargesParNature, depensesParCategorie,
-                perf, recusManquants);
+                perf, recusManquants, parMois.size() <= 1 ? List.of() : parMois.values().stream().map(m -> {
+                    CamionPerformance x = m.toPerf();
+                    return new TransportDtos.MoisResultat(m.plaque, x.nombreVoyages(), x.tonnage(), x.recettes(),
+                            x.chargesVoyages(), x.incidents(), x.autresDepenses(), x.totalDepenses(), x.resultat(),
+                            x.margePct());
+                }).toList());
     }
 
     private static final class Acc {

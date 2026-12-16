@@ -14,6 +14,7 @@ import Commandes from './pages/ventes/Commandes';
 import Chargements from './pages/ventes/Chargements';
 import Enlevements from './pages/ventes/Enlevements';
 import SituationVentes from './pages/ventes/SituationVentes';
+import PrixStandard from './pages/ventes/PrixStandard';
 import Tresorerie from './pages/tresorerie/Tresorerie';
 import Ecritures from './pages/compta/Ecritures';
 import GrandLivre from './pages/compta/GrandLivre';
@@ -57,6 +58,7 @@ export default function App() {
         <Route path="ventes/chargements" element={<Chargements />} />
         <Route path="ventes/enlevements" element={<Enlevements />} />
         <Route path="ventes/situation" element={<SituationVentes />} />
+        <Route path="ventes/prix-standard" element={<PrixStandard />} />
         {canRead('tresorerie') && <Route path="tresorerie" element={<Tresorerie />} />}
         {canRead('comptaDetail') && <Route path="compta/ecritures" element={<Ecritures />} />}
         {canRead('comptaDetail') && <Route path="compta/grand-livre" element={<GrandLivre />} />}

@@ -34,6 +34,7 @@ public class DashboardController {
 
     private final TransportService transport;
     private final VenteService ventes;
+    private final com.nanya.gestion.vente.TamponService tampon;
     private final TresorerieService tresorerie;
     private final EmployeRepository employes;
     private final BulletinRepository bulletins;
@@ -48,7 +49,7 @@ public class DashboardController {
                             BigDecimal margeTransportPct, int nombreVoyages, int toursLocal, int toursInter,
                             BigDecimal tonnageTransporte, int voyagesRecusManquants,
                             BigDecimal chiffreAffairesVentes, BigDecimal tonnageVendu, BigDecimal montantVerse,
-                            BigDecimal margeVentes,
+                            BigDecimal margeVentes, BigDecimal soldeTampon, boolean alerteTampon,
                             Soldes tresorerie,
                             long effectifActif, BigDecimal masseSalariale, long congesEnAttente,
                             Map<Voyage.Type, BigDecimal> recettesParType,
@@ -63,6 +64,7 @@ public class DashboardController {
         YearMonth ym = mois == null || mois.isBlank() ? YearMonth.now() : YearMonth.parse(mois);
         SituationTransport t = transport.situation(Periode.ofMonth(ym));
         SituationVente v = ventes.situation(Periode.ofMonth(ym));
+        var tp = tampon.tampon(Periode.ofMonth(ym));
 
         List<Evolution> evolution = new ArrayList<>();
         for (int i = 5; i >= 0; i--) {
@@ -76,7 +78,7 @@ public class DashboardController {
         return new Dashboard(ym.toString(),
                 t.recettes(), t.totalDepenses(), t.resultat(), t.margePct(), t.nombreVoyages(), t.toursLocal(),
                 t.toursInter(), t.tonnage(), t.voyagesRecusManquants().size(),
-                v.chiffreAffaires(), v.tonnage(), v.montantTotalVerse(), v.margeBrute(),
+                v.chiffreAffaires(), v.tonnage(), v.montantTotalVerse(), v.margeBrute(), tp.soldeActuel(), tp.alerte(),
                 tresorerie.soldes(),
                 employes.countByStatut(Employe.Statut.ACTIF), bulletins.masseSalariale(ym.toString()),
                 conges.countEnAttente(),

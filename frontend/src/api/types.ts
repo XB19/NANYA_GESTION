@@ -96,6 +96,21 @@ export interface SituationTransport {
   depensesParCategorie: Record<string, number>;
   camions: CamionPerformance[];
   voyagesRecusManquants: Voyage[];
+  /** Détail mois par mois, rempli quand la période couvre plusieurs mois (vue annuelle). */
+  parMois: MoisResultat[];
+}
+
+export interface MoisResultat {
+  mois: string;
+  nombreVoyages: number;
+  tonnage: number;
+  recettes: number;
+  chargesVoyages: number;
+  incidents: number;
+  autresDepenses: number;
+  totalDepenses: number;
+  resultat: number;
+  margePct: number;
 }
 
 export interface TonnageRegion {
@@ -103,6 +118,53 @@ export interface TonnageRegion {
   tonnage: number;
   chiffreAffaires: number;
   prixUnitaireMoyen: number;
+}
+
+export interface PrixStandard {
+  id: number;
+  dateEffet: string;
+  region?: string | null;
+  prixTonne: number;
+  observations?: string;
+}
+
+export interface LigneTampon {
+  enlevementId: number;
+  date: string;
+  numero: string;
+  client: string;
+  region?: string;
+  quantite: number;
+  prixLivre: number;
+  prixStandard: number | null;
+  ecartTonne: number | null;
+  ecart: number;
+  soldeApres: number;
+}
+
+export interface Tampon {
+  debut: string;
+  fin: string;
+  soldeOuverture: number;
+  surplus: number;
+  remises: number;
+  soldeFin: number;
+  soldeActuel: number;
+  alerte: boolean;
+  sansPrix: number;
+  lignes: LigneTampon[];
+}
+
+export interface MoisVente {
+  mois: string;
+  tonnage: number;
+  chiffreAffaires: number;
+  coutAchat: number;
+  transport: number;
+  margeBrute: number;
+  montantVerse: number;
+  montantCommandes: number;
+  quantiteCommandee: number;
 }
 
 export interface SituationVente {
@@ -117,6 +179,8 @@ export interface SituationVente {
   totalTransport: number;
   margeBrute: number;
   tonnageParRegion: TonnageRegion[];
+  /** Détail mois par mois (vue annuelle). */
+  parMois: MoisVente[];
   etatTransport: {
     dateEnlevement: string;
     dateChargement: string;
@@ -145,6 +209,8 @@ export interface Dashboard {
   tonnageVendu: number;
   montantVerse: number;
   margeVentes: number;
+  soldeTampon: number;
+  alerteTampon: boolean;
   tresorerie: { caisse: number; banque: number; total: number };
   effectifActif: number;
   masseSalariale: number;

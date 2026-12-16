@@ -1,5 +1,6 @@
 import { Button, Card, Col, DatePicker, Divider, Form, Input, InputNumber, Row, Select, Space, Switch, Table, Tag, Tooltip, Typography, type FormInstance } from 'antd';
-import { DeleteOutlined, PaperClipOutlined, PlusOutlined, WarningOutlined } from '@ant-design/icons';
+import TiersSelect, { tiersRequest } from '../../components/TiersSelect';
+import { ArrowRightOutlined, DeleteOutlined, PaperClipOutlined, PlusOutlined, WarningOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import CrudPage from '../../components/CrudPage';
 import { JustificatifInput } from '../../components/Justificatif';
@@ -100,12 +101,12 @@ function VoyageForm({ form }: { form: FormInstance }) {
         </Col>
         <Col span={12}>
           <Form.Item name="clientId" label="Client">
-            <Select showSearch allowClear optionFilterProp="label" options={clients} />
+            <TiersSelect options={clients} />
           </Form.Item>
         </Col>
         <Col span={12}>
           <Form.Item name="intermediaireId" label="Intermédiaire">
-            <Select showSearch allowClear optionFilterProp="label" options={intermediaires} />
+            <TiersSelect options={intermediaires} />
           </Form.Item>
         </Col>
       </Row>
@@ -221,7 +222,7 @@ export default function Voyages() {
         ...v,
         camionId: v.camion?.id, chauffeurId: v.chauffeur?.id, clientId: v.client?.id, intermediaireId: v.intermediaire?.id,
       })}
-      toRequest={(v) => ({ ...v, recusComplets: !!v.recusComplets, recettes: v.recettes ?? [], charges: (v.charges ?? []).filter((c: { montant?: number }) => c?.montant) })}
+      toRequest={(v) => ({ ...tiersRequest(tiersRequest(v, 'clientId', 'clientNom'), 'intermediaireId', 'intermediaireNom'), recusComplets: !!v.recusComplets, recettes: v.recettes ?? [], charges: (v.charges ?? []).filter((c: { montant?: number }) => c?.montant) })}
       searchText={(v) => `${v.reference} ${v.camion?.label} ${v.chauffeur?.label ?? ''} ${v.client?.label ?? ''} ${v.lieuChargement ?? ''} ${v.lieuDechargement ?? ''}`}
       form={(form) => <VoyageForm form={form} />}
       summary={(rows) => (
@@ -283,7 +284,7 @@ export default function Voyages() {
         { title: 'Départ', dataIndex: 'dateDepart', render: date, sorter: (a, b) => a.dateDepart.localeCompare(b.dateDepart) },
         {
           title: 'Trajet', key: 'trajet', width: 190, ellipsis: true,
-          render: (_, r) => `${r.lieuChargement ?? '?'} → ${r.lieuDechargement ?? '?'}`,
+          render: (_, r) => <>{r.lieuChargement ?? '?'} <ArrowRightOutlined style={{ fontSize: 11, margin: '0 4px', color: '#94a3b8' }} /> {r.lieuDechargement ?? '?'}</>,
         },
         { title: 'Tonnage', dataIndex: 'tonnage', align: 'right', render: (v) => <span className="num">{tonnes(v)}</span> },
         { title: 'Recettes', dataIndex: 'totalRecettes', align: 'right', render: (v) => <Money value={v} />, sorter: (a, b) => a.totalRecettes - b.totalRecettes },

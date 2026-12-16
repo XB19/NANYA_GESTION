@@ -34,6 +34,7 @@ import java.util.List;
 public class VenteController {
 
     private final VenteService service;
+    private final TamponService tampon;
 
     private static Periode periode(String mois, LocalDate debut, LocalDate fin, boolean tout) {
         return tout ? null : Periode.of(mois, debut, fin);
@@ -75,6 +76,12 @@ public class VenteController {
                                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fin,
                                        @RequestParam(defaultValue = "false") boolean tout) {
         return service.commandes(periode(mois, debut, fin, tout));
+    }
+
+    @GetMapping("/commandes/prochain-numero")
+    public java.util.Map<String, String> prochainNumero(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return java.util.Map.of("numero", service.prochainNumeroCommande(date));
     }
 
     @PostMapping("/commandes")
@@ -150,12 +157,39 @@ public class VenteController {
         service.deleteEnlevement(id);
     }
 
+    // ---------------------------------------------------------------- solde tampon
+
+    @GetMapping("/tampon")
+    public TamponService.Tampon tampon(@RequestParam(required = false) String mois,
+                                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate debut,
+                                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fin,
+                                       @RequestParam(required = false) Integer annee) {
+        if (annee != null) {
+            return tampon.tampon(new Periode(LocalDate.of(annee, 1, 1), LocalDate.of(annee, 12, 31)));
+        }
+        return tampon.tampon(Periode.of(mois, debut, fin));
+    }
+
+    @GetMapping("/prix-standard-applicable")
+    public java.util.Map<String, Object> prixApplicable(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) String region) {
+        java.math.BigDecimal prix = tampon.prixApplicable(date == null ? LocalDate.now() : date, region);
+        java.util.Map<String, Object> r = new java.util.HashMap<>();
+        r.put("prixTonne", prix);
+        return r;
+    }
+
     // ---------------------------------------------------------------- situation
 
     @GetMapping("/situation")
     public SituationVente situation(@RequestParam(required = false) String mois,
                                     @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate debut,
-                                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fin) {
+                                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fin,
+                                    @RequestParam(required = false) Integer annee) {
+        if (annee != null) {
+            return service.situation(new Periode(LocalDate.of(annee, 1, 1), LocalDate.of(annee, 12, 31)));
+        }
         return service.situation(Periode.of(mois, debut, fin));
     }
 }

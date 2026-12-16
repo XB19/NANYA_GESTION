@@ -1,5 +1,6 @@
 package com.nanya.gestion.vente;
 
+import com.nanya.gestion.referentiel.TiersService;
 import com.nanya.gestion.justificatif.JustificatifService;
 import com.nanya.gestion.justificatif.PieceJointe;
 import com.nanya.gestion.common.ApiException;
@@ -11,7 +12,6 @@ import com.nanya.gestion.compta.JournalCode;
 import com.nanya.gestion.referentiel.Camion;
 import com.nanya.gestion.referentiel.CamionRepository;
 import com.nanya.gestion.referentiel.Client;
-import com.nanya.gestion.referentiel.ClientRepository;
 import com.nanya.gestion.transport.TransportDtos.Ref;
 import com.nanya.gestion.tresorerie.MouvementTresorerie.CompteTresorerie;
 import com.nanya.gestion.tresorerie.MouvementTresorerie.Sens;
@@ -33,6 +33,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -57,7 +58,7 @@ public class VenteService {
     private final BonChargementRepository chargementRepo;
     private final BonEnlevementRepository enlevementRepo;
     private final CamionRepository camionRepo;
-    private final ClientRepository clientRepo;
+    private final TiersService tiers;
     private final TresorerieService tresorerie;
     private final ComptaService compta;
 
@@ -135,7 +136,10 @@ public class VenteService {
     @Transactional
     public CommandeDto saveCommande(Long id, CommandeRequest req) {
         BonCommande c = id == null ? new BonCommande() : findCommande(id);
-        String numero = req.numero().trim();
+        String numero = req.numero() == null ? "" : req.numero().trim();
+        if (numero.isEmpty()) {
+            numero = c.getNumero() != null ? c.getNumero() : prochainNumeroCommande(req.dateCommande());
+        }
         if (!numero.equals(c.getNumero()) && commandeRepo.existsByNumero(numero)) {
             throw ApiException.conflict("Le bon de commande " + numero + " existe déjà");
         }
@@ -160,6 +164,19 @@ public class VenteService {
                 List.of(new LigneRequest("601", null, c.getMontant(), null),
                         new LigneRequest("401", null, null, c.getMontant())));
         return toDto(c);
+    }
+
+    /** Numéro au format du client : NNN/MM/AAAA, la séquence repart à 001 chaque mois. */
+    @Transactional(readOnly = true)
+    public String prochainNumeroCommande(LocalDate date) {
+        LocalDate d = date == null ? LocalDate.now() : date;
+        String suffixe = String.format("/%02d/%d", d.getMonthValue(), d.getYear());
+        int max = 0;
+        for (String n : commandeRepo.numerosLike("%" + suffixe)) {
+            String tete = n.substring(0, n.length() - suffixe.length());
+            if (tete.matches("\\d{1,6}")) max = Math.max(max, Integer.parseInt(tete));
+        }
+        return String.format("%03d", max + 1) + suffixe;
     }
 
     @Transactional
@@ -273,7 +290,10 @@ public class VenteService {
             throw ApiException.badRequest("Quantité supérieure au reste à enlever sur le bon de commande "
                     + cmd.getNumero() + " (reste : " + cmd.getQuantite().subtract(dejaEnleve).stripTrailingZeros().toPlainString() + " t)");
         }
-        Client client = clientRepo.findById(req.clientId()).orElseThrow(() -> ApiException.notFound("Client"));
+        Client client = tiers.client(req.clientId(), req.clientNom());
+        if (client == null) {
+            throw ApiException.badRequest("Client obligatoire");
+        }
         e.setDateEnlevement(req.dateEnlevement());
         e.setNumero(numero);
         e.setChargement(ch);
@@ -350,6 +370,38 @@ public class VenteService {
 
         return new SituationVente(p.debut(), p.fin(), tonnage, ca, Money.div(ca, tonnage),
                 Money.nz(versementRepo.total(p.debut(), p.fin())), montantCmd, qteCmd, transport,
-                ca.subtract(coutAchat).subtract(transport), parRegion, etat);
+                ca.subtract(coutAchat).subtract(transport), parRegion, etat, parMois(p, enl, cmds));
+    }
+
+    /** Détail mois par mois, seulement quand la période couvre plusieurs mois. */
+    private List<VenteDtos.MoisVente> parMois(Periode p, List<BonEnlevement> enl, List<BonCommande> cmds) {
+        java.time.YearMonth debut = java.time.YearMonth.from(p.debut());
+        java.time.YearMonth fin = java.time.YearMonth.from(p.fin());
+        if (!fin.isAfter(debut)) {
+            return List.of();
+        }
+        List<VenteDtos.MoisVente> lignes = new ArrayList<>();
+        for (java.time.YearMonth m = debut; !m.isAfter(fin); m = m.plusMonths(1)) {
+            final java.time.YearMonth mois = m;
+            BigDecimal t = BigDecimal.ZERO, ca = BigDecimal.ZERO, achat = BigDecimal.ZERO, tr = BigDecimal.ZERO;
+            for (BonEnlevement e : enl) {
+                if (!java.time.YearMonth.from(e.getDateEnlevement()).equals(mois)) continue;
+                BonCommande c = e.getChargement().getCommande();
+                t = t.add(e.getQuantite());
+                ca = ca.add(e.getMontant());
+                tr = tr.add(Money.nz(e.getMontantTransport()));
+                achat = achat.add(Money.mul(e.getQuantite(), Money.div(c.getMontant(), c.getQuantite())));
+            }
+            BigDecimal montantCmd = BigDecimal.ZERO, qteCmd = BigDecimal.ZERO;
+            for (BonCommande c : cmds) {
+                if (!java.time.YearMonth.from(c.getDateCommande()).equals(mois)) continue;
+                montantCmd = montantCmd.add(c.getMontant());
+                qteCmd = qteCmd.add(c.getQuantite());
+            }
+            BigDecimal verse = Money.nz(versementRepo.total(mois.atDay(1), mois.atEndOfMonth()));
+            lignes.add(new VenteDtos.MoisVente(mois.toString(), t, ca, achat, tr, ca.subtract(achat).subtract(tr),
+                    verse, montantCmd, qteCmd));
+        }
+        return lignes;
     }
 }

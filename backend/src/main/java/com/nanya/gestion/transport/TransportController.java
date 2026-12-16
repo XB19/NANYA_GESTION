@@ -126,7 +126,11 @@ public class TransportController {
     @GetMapping("/situation")
     public SituationTransport situation(@RequestParam(required = false) String mois,
                                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate debut,
-                                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fin) {
+                                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fin,
+                                        @RequestParam(required = false) Integer annee) {
+        if (annee != null) {
+            return service.situation(new Periode(LocalDate.of(annee, 1, 1), LocalDate.of(annee, 12, 31)));
+        }
         return service.situation(Periode.of(mois, debut, fin));
     }
 }

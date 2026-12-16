@@ -2,13 +2,13 @@ package com.nanya.gestion.security;
 
 /**
  * Rôles définis dans le cahier "Proposition NANYA" :
- * - Saisie : caissière, logisticien, comptable
+ * - Saisie : caissière, transport, comptable
  * - Supervision (lecture des chiffres finaux) : DAF, responsable opération, gérant
  */
 public enum Role {
     ADMIN("Administrateur", false),
     CAISSIERE("Caissière", false),
-    LOGISTICIEN("Logisticien", false),
+    LOGISTICIEN("Transport", false), // ex « Logisticien » (code conservé pour les comptes existants)
     COMPTABLE("Comptable", false),
     DAF("DAF", true),
     RESP_OPERATION("Responsable opération", true),

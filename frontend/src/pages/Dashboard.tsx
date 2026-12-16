@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import TamponAlerte from '../components/TamponAlerte';
 import { Alert, Card, Col, Empty, Row, Space, Table, Tag } from 'antd';
 import { BankOutlined, CarOutlined, FallOutlined, RiseOutlined, ShoppingOutlined, TeamOutlined } from '@ant-design/icons';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis, Cell, LabelList } from 'recharts';
@@ -33,6 +34,8 @@ export default function Dashboard() {
         subtitle={`Vue d'ensemble de l'activité — ${moisLabel(mois)}`}
         extra={<MonthFilter value={mois} onChange={setMois} />}
       />
+
+      {d && <TamponAlerte solde={d.soldeTampon} />}
 
       {d && (d.voyagesRecusManquants > 0 || d.congesEnAttente > 0) && (
         <Space direction="vertical" style={{ width: '100%', marginBottom: 16 }}>
