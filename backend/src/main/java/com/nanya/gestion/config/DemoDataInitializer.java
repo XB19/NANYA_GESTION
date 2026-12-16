@@ -31,7 +31,7 @@ import com.nanya.gestion.tresorerie.MouvementTresorerie.CompteTresorerie;
 import com.nanya.gestion.tresorerie.MouvementTresorerie.Sens;
 import com.nanya.gestion.tresorerie.TresorerieService;
 import com.nanya.gestion.tresorerie.TresorerieService.MouvementRequest;
-import com.nanya.gestion.vente.VenteDtos.ChargementDto;
+import com.nanya.gestion.vente.VenteDtos.EnlevementDto;
 import com.nanya.gestion.vente.VenteDtos.ChargementRequest;
 import com.nanya.gestion.vente.VenteDtos.CommandeDto;
 import com.nanya.gestion.vente.VenteDtos.CommandeRequest;
@@ -163,18 +163,22 @@ public class DemoDataInitializer implements ApplicationRunner {
                 BigDecimal qte = montant.divide(new BigDecimal("72000"), 0, java.math.RoundingMode.DOWN);
                 CommandeDto cmd = ventes.saveCommande(null, new CommandeRequest(d, null, v.id(),
                         "Ciment CPJ 42.5 - sac 50 kg", qte, montant, null));
+                // Circuit CIMCO : bon de commande -> bons d'enlèvement (45 t) -> un bon de chargement par camion
+                String[][] regions = {{"Savanes", "Dapaong"}, {"Kara", "Kara"}, {"Plateaux", "Atakpamé"}, {"Centrale", "Sokodé"}};
                 BigDecimal reste = qte;
-                for (int b = 0; b < 3 && reste.signum() > 0; b++) {
+                for (int b = 0; b < 4 && reste.compareTo(new BigDecimal("45")) >= 0; b++) {
                     Camion c = parc.get(rnd.nextInt(parc.size()));
-                    LocalDate dc = d.plusDays(1 + b);
-                    if (dc.isAfter(LocalDate.now())) dc = LocalDate.now();
-                    ChargementDto chg = ventes.saveChargement(null, new ChargementRequest(dc, "BCH-" + (2000 + numBon * 10 + b),
-                            cmd.id(), c.getId(), null, null, "CIMTOGO Lomé", "Kara", c.getChauffeurAttitre(),
-                            new BigDecimal(9000 + rnd.nextInt(4) * 500)));
-                    BigDecimal q = b == 2 ? reste : reste.min(new BigDecimal(30 + rnd.nextInt(15)));
+                    LocalDate de = d.plusDays(1 + b);
+                    if (de.isAfter(LocalDate.now())) de = LocalDate.now();
+                    String[] zone = regions[rnd.nextInt(regions.length)];
                     Client client = cl.get(rnd.nextInt(cl.size()));
-                    ventes.saveEnlevement(null, new EnlevementRequest(dc, "BE-" + (3000 + numBon * 10 + b), chg.id(), q,
-                            client.getId(), client.getRegion(), "50 kg", new BigDecimal(85000 + rnd.nextInt(6) * 1000)));
+                    BigDecimal q = new BigDecimal("45");
+                    EnlevementDto enl = ventes.saveEnlevement(null, new EnlevementRequest(de,
+                            String.valueOf(2500051000L + numBon * 10 + b), cmd.id(), "CPJ 45 SAC 50 KG KRAFT", "Kraft", q,
+                            zone[0], zone[1], "LOME", client.getId(), null, new BigDecimal(85000 + rnd.nextInt(6) * 1000)));
+                    ventes.saveChargement(null, new ChargementRequest(de, String.valueOf(4500226000L + numBon * 10 + b),
+                            enl.id(), c.getId(), null, null, "LOME", zone[1], c.getChauffeurAttitre(), null,
+                            null, de, q, new BigDecimal("6000")));
                     reste = reste.subtract(q);
                 }
                 numBon++;

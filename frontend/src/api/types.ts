@@ -185,6 +185,7 @@ export interface SituationVente {
     dateEnlevement: string;
     dateChargement: string;
     numeroEnlevement: string;
+    numeroChargement: string;
     plaque: string;
     destination?: string;
     chauffeur?: string;

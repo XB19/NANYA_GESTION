@@ -107,12 +107,9 @@ class RemarquesClientIntegrationTest {
         prix(LocalDate.of(2027, 1, 1), null, "80000");
         prix(LocalDate.of(2027, 1, 1), "Savanes", "85000");
         prix(LocalDate.of(2027, 3, 1), null, "82000"); // l'État change le prix général
-        Camion camion = camion("TG-REM-03");
         CommandeDto cmd = ventes.saveCommande(null, new CommandeRequest(LocalDate.of(2027, 1, 2), null, null, "CPJ 45",
                 new BigDecimal("200"), new BigDecimal("14000000"), null));
-        var ch = ventes.saveChargement(null, new com.nanya.gestion.vente.VenteDtos.ChargementRequest(
-                LocalDate.of(2027, 1, 3), "4500999001", cmd.id(), camion.getId(), "TG-REM-03", null, "Lomé", "Kara",
-                null, new BigDecimal("6000")));
+        var ch = cmd; // les enlèvements suivent directement le bon de commande
         // +1 000 x 10 t = +10 000 (prix général 80 000)
         enlevement(ch.id(), LocalDate.of(2027, 1, 10), "Maritime", "10", "81000");
         // Savanes : prix régional 85 000 -> -2 000 x 20 t = -40 000
@@ -137,6 +134,40 @@ class RemarquesClientIntegrationTest {
     }
 
     @Test
+    void circuitCimcoCommandeEnlevementChargement() {
+        CommandeDto cmd = ventes.saveCommande(null, new CommandeRequest(LocalDate.of(2025, 11, 10), null, null,
+                "CPJ 45", new BigDecimal("90"), new BigDecimal("6480000"), null));
+        var enl = enlevement(cmd.id(), LocalDate.of(2025, 11, 14), "Savanes", "45", "80000");
+        assertThat(enl.commande().label()).isEqualTo(cmd.numero());
+        assertThat(enl.resteACharger()).isEqualByComparingTo("45");
+
+        // un camion sans tonnage saisi charge tout le reste du bon d'enlèvement
+        var ch = chargement(enl.id(), "4500226953", null);
+        assertThat(ch.quantite()).isEqualByComparingTo("45");
+        assertThat(ch.montantTransport()).isEqualByComparingTo("270000");
+        assertThat(ch.enlevement().label()).isEqualTo(enl.numero());
+        assertThat(ch.plaqueTete()).isEqualTo("TG0993BU");
+        assertThat(ch.lieuChargement()).isEqualTo("LOME");
+
+        // plus rien à charger, ni à enlever au-delà de la commande
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> chargement(enl.id(), "4500226954", "1"))
+                .hasMessageContaining("déjà entièrement chargé");
+        enlevement(cmd.id(), LocalDate.of(2025, 11, 15), "Kara", "45", "80000");
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> enlevement(cmd.id(), LocalDate.of(2025, 11, 16), "Kara2", "1", "80000"))
+                .hasMessageContaining("reste à enlever");
+        // un enlèvement chargé ne peut pas être supprimé
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> ventes.deleteEnlevement(enl.id()))
+                .hasMessageContaining("bons de chargement");
+
+        var s = ventes.situation(Periode.of("2025-11", null, null));
+        assertThat(s.totalTransport()).isEqualByComparingTo("270000");
+        assertThat(s.etatTransport()).hasSize(1);
+        assertThat(s.etatTransport().get(0).numeroChargement()).isEqualTo("4500226953");
+        assertThat(s.tonnage()).isEqualByComparingTo("90");
+    }
+
+    @Test
     void roleLogisticienAfficheTransport() {
         assertThat(Role.LOGISTICIEN.getLibelle()).isEqualTo("Transport");
     }
@@ -149,9 +180,18 @@ class RemarquesClientIntegrationTest {
         prixStandards.save(p);
     }
 
-    private void enlevement(Long chargementId, LocalDate d, String region, String qte, String prix) {
-        ventes.saveEnlevement(null, new com.nanya.gestion.vente.VenteDtos.EnlevementRequest(d, "BE-" + d + region,
-                chargementId, new BigDecimal(qte), null, region, "50 kg", new BigDecimal(prix), "Client " + region));
+    private com.nanya.gestion.vente.VenteDtos.EnlevementDto enlevement(Long commandeId, LocalDate d, String region,
+                                                                       String qte, String prix) {
+        return ventes.saveEnlevement(null, new com.nanya.gestion.vente.VenteDtos.EnlevementRequest(d,
+                "BE-" + d + region, commandeId, "CPJ 45 SAC 50 KG KRAFT", "Kraft", new BigDecimal(qte), region,
+                null, "LOME", null, "Client " + region, new BigDecimal(prix)));
+    }
+
+    private com.nanya.gestion.vente.VenteDtos.ChargementDto chargement(Long enlevementId, String numero, String qte) {
+        return ventes.saveChargement(null, new com.nanya.gestion.vente.VenteDtos.ChargementRequest(
+                LocalDate.of(2025, 11, 14), numero, enlevementId, null, "tg0993bu", "tg0994bu", null, null,
+                "Kossi", "90000000", "P-12", LocalDate.of(2025, 11, 14), qte == null ? null : new BigDecimal(qte),
+                new BigDecimal("6000")));
     }
 
     private static CommandeRequest commande(LocalDate d) {

@@ -43,7 +43,7 @@ export const CHARGE: Record<ChargeType, string> = {
 
 /** Rubriques de charges proposées par défaut selon le type de voyage (cf. cahier NANYA). */
 export const CHARGES_PAR_TYPE: Record<TypeVoyage, ChargeType[]> = {
-  CIMENT: ['CARBURANT', 'PEAGE', 'DSR', 'AUTRE'],
+  CIMENT: ['CARBURANT', 'PEAGE', 'DSR', 'DOUANE', 'COMMISSION', 'AUTRE'],
   MARCHANDISE_RETOUR: ['UNATROT', 'DSR', 'COMMISSION', 'ATTACHEMENT', 'DOUANE', 'CARBURANT'],
   OUAGA_NIAMEY: ['CBC', 'UNATROT', 'CARNET', 'COMMISSION', 'PEAGE', 'CARBURANT', 'FORMALITES_DECHARGEMENT'],
 };

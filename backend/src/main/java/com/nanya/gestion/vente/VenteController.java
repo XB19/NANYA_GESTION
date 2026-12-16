@@ -135,8 +135,9 @@ public class VenteController {
     @GetMapping("/enlevements")
     public List<EnlevementDto> enlevements(@RequestParam(required = false) String mois,
                                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate debut,
-                                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fin) {
-        return service.enlevements(Periode.of(mois, debut, fin));
+                                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fin,
+                                           @RequestParam(defaultValue = "false") boolean tout) {
+        return service.enlevements(periode(mois, debut, fin, tout));
     }
 
     @PostMapping("/enlevements")

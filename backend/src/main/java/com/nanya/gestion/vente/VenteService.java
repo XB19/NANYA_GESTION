@@ -182,8 +182,8 @@ public class VenteService {
     @Transactional
     public void deleteCommande(Long id) {
         BonCommande c = findCommande(id);
-        if (chargementRepo.existsByCommandeId(id)) {
-            throw ApiException.badRequest("Ce bon de commande possède des bons de chargement");
+        if (enlevementRepo.existsByCommandeId(id)) {
+            throw ApiException.badRequest("Ce bon de commande possède des bons d'enlèvement");
         }
         compta.deleteAuto(SRC_COMMANDE, id);
         commandeRepo.delete(c);
@@ -201,94 +201,37 @@ public class VenteService {
                 enleve, c.getQuantite().subtract(enleve), c.getObservations(), c.getCreatedBy());
     }
 
-    // ================================================================= bons de chargement
+    // ================================================================= bons d'enlèvement (CIMCO)
 
     @Transactional(readOnly = true)
-    public List<ChargementDto> chargements(Periode p) {
-        List<BonChargement> list = p == null ? chargementRepo.findAllWithCommande()
-                : chargementRepo.search(p.debut(), p.fin());
+    public List<EnlevementDto> enlevements(Periode p) {
+        List<BonEnlevement> list = p == null ? enlevementRepo.findAllWithCommande()
+                : enlevementRepo.search(p.debut(), p.fin());
         return list.stream().map(this::toDto).toList();
     }
 
     @Transactional
-    public ChargementDto saveChargement(Long id, ChargementRequest req) {
-        BonChargement c = id == null ? new BonChargement() : findChargement(id);
-        String numero = req.numero().trim();
-        if (!numero.equals(c.getNumero()) && chargementRepo.existsByNumero(numero)) {
-            throw ApiException.conflict("Le bon de chargement " + numero + " existe déjà");
-        }
-        c.setDateChargement(req.dateChargement());
-        c.setNumero(numero);
-        c.setCommande(findCommande(req.commandeId()));
-        Camion camion = req.camionId() == null ? null
-                : camionRepo.findById(req.camionId()).orElseThrow(() -> ApiException.notFound("Camion"));
-        c.setCamion(camion);
-        String tete = camion != null ? camion.getPlaqueTete() : req.plaqueTete();
-        if (tete == null || tete.isBlank()) {
-            throw ApiException.badRequest("Choisissez un camion ou saisissez la plaque de la tête");
-        }
-        c.setPlaqueTete(tete.trim().toUpperCase());
-        String remorque = camion != null && (req.plaqueRemorque() == null || req.plaqueRemorque().isBlank())
-                ? camion.getPlaqueRemorque() : req.plaqueRemorque();
-        c.setPlaqueRemorque(remorque == null ? null : remorque.trim().toUpperCase());
-        c.setLieuChargement(req.lieuChargement());
-        c.setDestination(req.destination());
-        c.setChauffeurNom(req.chauffeurNom());
-        c.setPrixTransportTonne(Money.nz(req.prixTransportTonne()));
-        c = chargementRepo.save(c);
-        // Le prix de transport a pu changer : mise à jour des enlèvements liés
-        for (BonEnlevement e : enlevementRepo.findByChargementId(c.getId())) {
-            e.setMontantTransport(Money.mul(e.getQuantite(), c.getPrixTransportTonne()));
-        }
-        return toDto(c);
-    }
-
-    @Transactional
-    public void deleteChargement(Long id) {
-        BonChargement c = findChargement(id);
-        if (enlevementRepo.existsByChargementId(id)) {
-            throw ApiException.badRequest("Ce bon de chargement possède des bons d'enlèvement");
-        }
-        chargementRepo.delete(c);
-    }
-
-    private BonChargement findChargement(Long id) {
-        return chargementRepo.findById(id).orElseThrow(() -> ApiException.notFound("Bon de chargement"));
-    }
-
-    private ChargementDto toDto(BonChargement c) {
-        return new ChargementDto(c.getId(), c.getDateChargement(), c.getNumero(),
-                new Ref(c.getCommande().getId(), c.getCommande().getNumero()),
-                c.getCamion() == null ? null : new Ref(c.getCamion().getId(), c.getCamion().getPlaqueTete()),
-                c.getPlaqueTete(), c.getPlaqueRemorque(), c.getLieuChargement(), c.getDestination(),
-                c.getChauffeurNom(), c.getPrixTransportTonne(),
-                Money.nz(enlevementRepo.quantiteParChargement(c.getId())), c.getCreatedBy());
-    }
-
-    // ================================================================= bons d'enlèvement
-
-    @Transactional(readOnly = true)
-    public List<EnlevementDto> enlevements(Periode p) {
-        return enlevementRepo.search(p.debut(), p.fin()).stream().map(this::toDto).toList();
-    }
-
-    @Transactional
     public EnlevementDto saveEnlevement(Long id, EnlevementRequest req) {
-        BonEnlevement e = id == null ? new BonEnlevement()
-                : enlevementRepo.findById(id).orElseThrow(() -> ApiException.notFound("Bon d'enlèvement"));
+        BonEnlevement e = id == null ? new BonEnlevement() : findEnlevement(id);
         String numero = req.numero().trim();
         if (!numero.equals(e.getNumero()) && enlevementRepo.existsByNumero(numero)) {
             throw ApiException.conflict("Le bon d'enlèvement " + numero + " existe déjà");
         }
-        BonChargement ch = findChargement(req.chargementId());
-        BonCommande cmd = ch.getCommande();
+        BonCommande cmd = findCommande(req.commandeId());
         BigDecimal dejaEnleve = Money.nz(enlevementRepo.quantiteEnleveeParCommande(cmd.getId()));
-        if (e.getId() != null && e.getChargement().getCommande().getId().equals(cmd.getId())) {
+        if (e.getId() != null && e.getCommande().getId().equals(cmd.getId())) {
             dejaEnleve = dejaEnleve.subtract(e.getQuantite());
         }
         if (dejaEnleve.add(req.quantite()).compareTo(cmd.getQuantite()) > 0) {
-            throw ApiException.badRequest("Quantité supérieure au reste à enlever sur le bon de commande "
-                    + cmd.getNumero() + " (reste : " + cmd.getQuantite().subtract(dejaEnleve).stripTrailingZeros().toPlainString() + " t)");
+            throw ApiException.badRequest("Tonnage supérieur au reste à enlever sur le bon de commande "
+                    + cmd.getNumero() + " (reste : " + tonnes(cmd.getQuantite().subtract(dejaEnleve)) + ")");
+        }
+        if (e.getId() != null) {
+            BigDecimal charge = Money.nz(chargementRepo.quantiteChargee(e.getId()));
+            if (req.quantite().compareTo(charge) < 0) {
+                throw ApiException.badRequest("Le tonnage ne peut pas être inférieur au tonnage déjà chargé ("
+                        + tonnes(charge) + ")");
+            }
         }
         Client client = tiers.client(req.clientId(), req.clientNom());
         if (client == null) {
@@ -296,14 +239,16 @@ public class VenteService {
         }
         e.setDateEnlevement(req.dateEnlevement());
         e.setNumero(numero);
-        e.setChargement(ch);
+        e.setCommande(cmd);
+        e.setDesignation(blankToNull(req.designation()));
+        e.setTypeSac(blankToNull(req.typeSac()));
         e.setQuantite(req.quantite());
-        e.setClient(client);
         e.setRegion(req.region() == null || req.region().isBlank() ? client.getRegion() : req.region().trim());
-        e.setTypeSac(req.typeSac());
+        e.setDestination(blankToNull(req.destination()));
+        e.setLieuChargement(blankToNull(req.lieuChargement()));
+        e.setClient(client);
         e.setPrixLivre(req.prixLivre());
         e.setMontant(Money.mul(req.quantite(), req.prixLivre()));
-        e.setMontantTransport(Money.mul(req.quantite(), ch.getPrixTransportTonne()));
         e = enlevementRepo.save(e);
 
         compta.postAuto(SRC_ENLEVEMENT, e.getId(), e.getDateEnlevement(), JournalCode.VENTES, e.getNumero(),
@@ -315,18 +260,116 @@ public class VenteService {
 
     @Transactional
     public void deleteEnlevement(Long id) {
-        BonEnlevement e = enlevementRepo.findById(id).orElseThrow(() -> ApiException.notFound("Bon d'enlèvement"));
+        BonEnlevement e = findEnlevement(id);
+        if (chargementRepo.existsByEnlevementId(id)) {
+            throw ApiException.badRequest("Ce bon d'enlèvement possède des bons de chargement");
+        }
         compta.deleteAuto(SRC_ENLEVEMENT, id);
         enlevementRepo.delete(e);
     }
 
+    private BonEnlevement findEnlevement(Long id) {
+        return enlevementRepo.findById(id).orElseThrow(() -> ApiException.notFound("Bon d'enlèvement"));
+    }
+
     private EnlevementDto toDto(BonEnlevement e) {
-        BonChargement ch = e.getChargement();
-        return new EnlevementDto(e.getId(), e.getDateEnlevement(), e.getNumero(), new Ref(ch.getId(), ch.getNumero()),
-                new Ref(ch.getCommande().getId(), ch.getCommande().getNumero()), e.getQuantite(),
-                new Ref(e.getClient().getId(), e.getClient().getNom()), e.getRegion(), e.getTypeSac(),
-                e.getPrixLivre(), e.getMontant(), e.getMontantTransport(), ch.getPlaqueTete(), ch.getDestination(),
-                e.getCreatedBy());
+        List<BonChargement> chs = chargementRepo.findByEnlevementId(e.getId());
+        BigDecimal charge = chs.stream().map(BonChargement::getQuantite).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal transport = chs.stream().map(c -> Money.nz(c.getMontantTransport()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return new EnlevementDto(e.getId(), e.getDateEnlevement(), e.getNumero(),
+                new Ref(e.getCommande().getId(), e.getCommande().getNumero()), e.getDesignation(), e.getTypeSac(),
+                e.getQuantite(), e.getRegion(), e.getDestination(), e.getLieuChargement(),
+                new Ref(e.getClient().getId(), e.getClient().getNom()), e.getPrixLivre(), e.getMontant(),
+                charge, e.getQuantite().subtract(charge), chs.size(), transport, e.getCreatedBy());
+    }
+
+    // ================================================================= bons de chargement (CIMCO)
+
+    @Transactional(readOnly = true)
+    public List<ChargementDto> chargements(Periode p) {
+        List<BonChargement> list = p == null ? chargementRepo.findAllWithEnlevement()
+                : chargementRepo.search(p.debut(), p.fin());
+        return list.stream().map(this::toDto).toList();
+    }
+
+    @Transactional
+    public ChargementDto saveChargement(Long id, ChargementRequest req) {
+        BonChargement c = id == null ? new BonChargement() : findChargement(id);
+        String numero = req.numero().trim();
+        if (!numero.equals(c.getNumero()) && chargementRepo.existsByNumero(numero)) {
+            throw ApiException.conflict("Le bon de chargement " + numero + " existe déjà");
+        }
+        BonEnlevement enl = findEnlevement(req.enlevementId());
+        BigDecimal dejaCharge = Money.nz(chargementRepo.quantiteChargee(enl.getId()));
+        if (c.getId() != null && c.getEnlevement().getId().equals(enl.getId())) {
+            dejaCharge = dejaCharge.subtract(c.getQuantite());
+        }
+        BigDecimal reste = enl.getQuantite().subtract(dejaCharge);
+        // Sans tonnage saisi, le camion charge tout le reste du bon d'enlèvement.
+        BigDecimal qte = req.quantite() != null ? req.quantite() : reste;
+        if (reste.signum() <= 0 || qte.signum() <= 0) {
+            throw ApiException.badRequest("Le bon d'enlèvement " + enl.getNumero() + " est déjà entièrement chargé");
+        }
+        if (qte.compareTo(reste) > 0) {
+            throw ApiException.badRequest("Tonnage supérieur au reste à charger sur le bon d'enlèvement "
+                    + enl.getNumero() + " (reste : " + tonnes(reste) + ")");
+        }
+        c.setDateChargement(req.dateChargement());
+        c.setNumero(numero);
+        c.setEnlevement(enl);
+        Camion camion = req.camionId() == null ? null
+                : camionRepo.findById(req.camionId()).orElseThrow(() -> ApiException.notFound("Camion"));
+        c.setCamion(camion);
+        String tete = camion != null ? camion.getPlaqueTete() : req.plaqueTete();
+        if (tete == null || tete.isBlank()) {
+            throw ApiException.badRequest("Choisissez un camion ou saisissez la plaque du camion-tracteur");
+        }
+        c.setPlaqueTete(tete.trim().toUpperCase());
+        String remorque = camion != null && (req.plaqueRemorque() == null || req.plaqueRemorque().isBlank())
+                ? camion.getPlaqueRemorque() : req.plaqueRemorque();
+        c.setPlaqueRemorque(remorque == null || remorque.isBlank() ? null : remorque.trim().toUpperCase());
+        c.setLieuChargement(req.lieuChargement() == null || req.lieuChargement().isBlank()
+                ? enl.getLieuChargement() : req.lieuChargement().trim());
+        c.setDestination(req.destination() == null || req.destination().isBlank()
+                ? enl.getDestination() : req.destination().trim());
+        c.setChauffeurNom(blankToNull(req.chauffeurNom()));
+        c.setChauffeurContact(blankToNull(req.chauffeurContact()));
+        c.setNumeroPesee(blankToNull(req.numeroPesee()));
+        c.setDateExpiration(req.dateExpiration());
+        c.setQuantite(qte);
+        c.setPrixTransportTonne(Money.nz(req.prixTransportTonne()));
+        c.setMontantTransport(Money.mul(qte, c.getPrixTransportTonne()));
+        c = chargementRepo.save(c);
+        return toDto(c);
+    }
+
+    @Transactional
+    public void deleteChargement(Long id) {
+        chargementRepo.delete(findChargement(id));
+    }
+
+    private BonChargement findChargement(Long id) {
+        return chargementRepo.findById(id).orElseThrow(() -> ApiException.notFound("Bon de chargement"));
+    }
+
+    private ChargementDto toDto(BonChargement c) {
+        BonEnlevement e = c.getEnlevement();
+        return new ChargementDto(c.getId(), c.getDateChargement(), c.getNumero(), new Ref(e.getId(), e.getNumero()),
+                new Ref(e.getCommande().getId(), e.getCommande().getNumero()),
+                c.getCamion() == null ? null : new Ref(c.getCamion().getId(), c.getCamion().getPlaqueTete()),
+                c.getPlaqueTete(), c.getPlaqueRemorque(), c.getLieuChargement(), c.getDestination(),
+                c.getChauffeurNom(), c.getChauffeurContact(), c.getNumeroPesee(), c.getDateExpiration(),
+                c.getQuantite(), c.getPrixTransportTonne(), c.getMontantTransport(), e.getClient().getNom(),
+                c.getCreatedBy());
+    }
+
+    private static String blankToNull(String v) {
+        return v == null || v.isBlank() ? null : v.trim();
+    }
+
+    private static String tonnes(BigDecimal t) {
+        return t.stripTrailingZeros().toPlainString() + " t";
     }
 
     // ================================================================= situation fin du mois
@@ -346,13 +389,18 @@ public class VenteService {
             acc[1] = acc[1].add(e.getMontant());
             tonnage = tonnage.add(e.getQuantite());
             ca = ca.add(e.getMontant());
-            transport = transport.add(Money.nz(e.getMontantTransport()));
-            BonChargement ch = e.getChargement();
-            String plaque = ch.getPlaqueTete() + (ch.getPlaqueRemorque() == null ? "" : " / " + ch.getPlaqueRemorque());
-            etat.add(new EtatTransportLigne(e.getDateEnlevement(), ch.getDateChargement(), e.getNumero(), plaque,
-                    ch.getDestination(), ch.getChauffeurNom(), e.getQuantite(), ch.getPrixTransportTonne(),
-                    e.getMontantTransport()));
         }
+        // Transport : un bon de chargement = un camion, daté du jour du chargement (état mensuel CIMCO).
+        List<BonChargement> chs = chargementRepo.search(p.debut(), p.fin());
+        for (BonChargement ch : chs) {
+            BonEnlevement e = ch.getEnlevement();
+            transport = transport.add(Money.nz(ch.getMontantTransport()));
+            String plaque = ch.getPlaqueTete() + (ch.getPlaqueRemorque() == null ? "" : " / " + ch.getPlaqueRemorque());
+            etat.add(new EtatTransportLigne(e.getDateEnlevement(), ch.getDateChargement(), e.getNumero(),
+                    ch.getNumero(), plaque, ch.getDestination(), ch.getChauffeurNom(), ch.getQuantite(),
+                    ch.getPrixTransportTonne(), ch.getMontantTransport()));
+        }
+        etat.sort(Comparator.comparing(EtatTransportLigne::dateChargement));
         List<TonnageRegion> parRegion = regions.entrySet().stream()
                 .map(en -> new TonnageRegion(en.getKey(), en.getValue()[0], en.getValue()[1],
                         Money.div(en.getValue()[1], en.getValue()[0])))
@@ -365,16 +413,17 @@ public class VenteService {
         // Marge brute estimée : CA - coût d'achat des tonnes vendues (prix unitaire de la commande) - transport
         BigDecimal coutAchat = enl.stream()
                 .map(e -> Money.mul(e.getQuantite(),
-                        Money.div(e.getChargement().getCommande().getMontant(), e.getChargement().getCommande().getQuantite())))
+                        Money.div(e.getCommande().getMontant(), e.getCommande().getQuantite())))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         return new SituationVente(p.debut(), p.fin(), tonnage, ca, Money.div(ca, tonnage),
                 Money.nz(versementRepo.total(p.debut(), p.fin())), montantCmd, qteCmd, transport,
-                ca.subtract(coutAchat).subtract(transport), parRegion, etat, parMois(p, enl, cmds));
+                ca.subtract(coutAchat).subtract(transport), parRegion, etat, parMois(p, enl, cmds, chs));
     }
 
     /** Détail mois par mois, seulement quand la période couvre plusieurs mois. */
-    private List<VenteDtos.MoisVente> parMois(Periode p, List<BonEnlevement> enl, List<BonCommande> cmds) {
+    private List<VenteDtos.MoisVente> parMois(Periode p, List<BonEnlevement> enl, List<BonCommande> cmds,
+                                              List<BonChargement> chs) {
         java.time.YearMonth debut = java.time.YearMonth.from(p.debut());
         java.time.YearMonth fin = java.time.YearMonth.from(p.fin());
         if (!fin.isAfter(debut)) {
@@ -386,11 +435,15 @@ public class VenteService {
             BigDecimal t = BigDecimal.ZERO, ca = BigDecimal.ZERO, achat = BigDecimal.ZERO, tr = BigDecimal.ZERO;
             for (BonEnlevement e : enl) {
                 if (!java.time.YearMonth.from(e.getDateEnlevement()).equals(mois)) continue;
-                BonCommande c = e.getChargement().getCommande();
+                BonCommande c = e.getCommande();
                 t = t.add(e.getQuantite());
                 ca = ca.add(e.getMontant());
-                tr = tr.add(Money.nz(e.getMontantTransport()));
                 achat = achat.add(Money.mul(e.getQuantite(), Money.div(c.getMontant(), c.getQuantite())));
+            }
+            for (BonChargement ch : chs) {
+                if (java.time.YearMonth.from(ch.getDateChargement()).equals(mois)) {
+                    tr = tr.add(Money.nz(ch.getMontantTransport()));
+                }
             }
             BigDecimal montantCmd = BigDecimal.ZERO, qteCmd = BigDecimal.ZERO;
             for (BonCommande c : cmds) {

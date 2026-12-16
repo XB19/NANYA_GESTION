@@ -58,40 +58,43 @@ public final class VenteDtos {
 
     // ----------------------------------------------------------------- bons de chargement
 
+    /** Bon de chargement CIMCO : suit un bon d'enlèvement (« Trans. Contact »). */
     public record ChargementRequest(@NotNull(message = "Date obligatoire") LocalDate dateChargement,
                                     @NotBlank(message = "Numéro obligatoire") String numero,
-                                    @NotNull(message = "Bon de commande obligatoire") Long commandeId,
+                                    @NotNull(message = "Bon d'enlèvement obligatoire") Long enlevementId,
                                     Long camionId, String plaqueTete, String plaqueRemorque,
                                     String lieuChargement, String destination, String chauffeurNom,
+                                    String chauffeurContact, String numeroPesee, LocalDate dateExpiration,
+                                    @Positive(message = "Tonnage invalide") BigDecimal quantite,
                                     @PositiveOrZero BigDecimal prixTransportTonne) {
     }
 
-    public record ChargementDto(Long id, LocalDate dateChargement, String numero, Ref commande, Ref camion,
-                                String plaqueTete, String plaqueRemorque, String lieuChargement, String destination,
-                                String chauffeurNom, BigDecimal prixTransportTonne, BigDecimal quantiteEnlevee,
+    public record ChargementDto(Long id, LocalDate dateChargement, String numero, Ref enlevement, Ref commande,
+                                Ref camion, String plaqueTete, String plaqueRemorque, String lieuChargement,
+                                String destination, String chauffeurNom, String chauffeurContact,
+                                String numeroPesee, LocalDate dateExpiration, BigDecimal quantite,
+                                BigDecimal prixTransportTonne, BigDecimal montantTransport, String client,
                                 String createdBy) {
     }
 
     // ----------------------------------------------------------------- bons d'enlèvement
 
+    /** Bon d'enlèvement CIMCO (suit le bon de commande) + vente au client de NANYA. */
     public record EnlevementRequest(@NotNull(message = "Date obligatoire") LocalDate dateEnlevement,
                                     @NotBlank(message = "Numéro obligatoire") String numero,
-                                    @NotNull(message = "Bon de chargement obligatoire") Long chargementId,
-                                    @NotNull @Positive(message = "Quantité invalide") BigDecimal quantite,
-                                    Long clientId,
-                                    String region, String typeSac,
-                                    @NotNull @Positive(message = "Prix livré invalide") BigDecimal prixLivre,
-                                    String clientNom) {
-        public EnlevementRequest(LocalDate dateEnlevement, String numero, Long chargementId, BigDecimal quantite,
-                                 Long clientId, String region, String typeSac, BigDecimal prixLivre) {
-            this(dateEnlevement, numero, chargementId, quantite, clientId, region, typeSac, prixLivre, null);
-        }
+                                    @NotNull(message = "Bon de commande obligatoire") Long commandeId,
+                                    String designation, String typeSac,
+                                    @NotNull @Positive(message = "Tonnage invalide") BigDecimal quantite,
+                                    String region, String destination, String lieuChargement,
+                                    Long clientId, String clientNom,
+                                    @NotNull @Positive(message = "Prix livré invalide") BigDecimal prixLivre) {
     }
 
-    public record EnlevementDto(Long id, LocalDate dateEnlevement, String numero, Ref chargement, Ref commande,
-                                BigDecimal quantite, Ref client, String region, String typeSac, BigDecimal prixLivre,
-                                BigDecimal montant, BigDecimal montantTransport, String plaqueTete,
-                                String destination, String createdBy) {
+    public record EnlevementDto(Long id, LocalDate dateEnlevement, String numero, Ref commande, String designation,
+                                String typeSac, BigDecimal quantite, String region, String destination,
+                                String lieuChargement, Ref client, BigDecimal prixLivre, BigDecimal montant,
+                                BigDecimal quantiteChargee, BigDecimal resteACharger, int nombreChargements,
+                                BigDecimal montantTransport, String createdBy) {
     }
 
     // ----------------------------------------------------------------- situation fin du mois
@@ -100,9 +103,10 @@ public final class VenteDtos {
                                 BigDecimal prixUnitaireMoyen) {
     }
 
+    /** Une ligne par bon de chargement, comme l'état mensuel CIMCO (N° BL d'enlèvement, N° LV de chargement). */
     public record EtatTransportLigne(LocalDate dateEnlevement, LocalDate dateChargement, String numeroEnlevement,
-                                     String plaque, String destination, String chauffeur, BigDecimal quantite,
-                                     BigDecimal prixTransportTonne, BigDecimal montantTransport) {
+                                     String numeroChargement, String plaque, String destination, String chauffeur,
+                                     BigDecimal quantite, BigDecimal prixTransportTonne, BigDecimal montantTransport) {
     }
 
     public record SituationVente(LocalDate debut, LocalDate fin, BigDecimal tonnage, BigDecimal chiffreAffaires,

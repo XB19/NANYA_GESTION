@@ -52,7 +52,8 @@ export default function SituationVentes() {
           <Button icon={<DownloadOutlined />} onClick={() => s && exportCsv(`etat-transport-${annuel ? annee : mois}`, [
             { title: "Date d'enlèvement", value: (r: SituationVente['etatTransport'][number]) => date(r.dateEnlevement) },
             { title: 'Date de chargement', value: (r) => date(r.dateChargement) },
-            { title: 'Bon', value: (r) => r.numeroEnlevement },
+            { title: "N° bon d'enlèvement", value: (r) => r.numeroEnlevement },
+            { title: 'N° bon de chargement', value: (r) => r.numeroChargement },
             { title: 'Numéro de plaque', value: (r) => r.plaque },
             { title: 'Destination', value: (r) => r.destination },
             { title: 'Quantité', value: (r) => r.quantite },
@@ -129,11 +130,13 @@ export default function SituationVentes() {
         </Col>
         <Col xs={24} xl={15}>
           <Card title="État du transport" bordered={false} loading={loading}>
-            <Table size="small" rowKey="numeroEnlevement" dataSource={s?.etatTransport ?? []} pagination={{ pageSize: 15 }}
+            <Table size="small" rowKey="numeroChargement" dataSource={s?.etatTransport ?? []} pagination={{ pageSize: 15 }}
               scroll={{ x: 'max-content' }}
               columns={[
                 { title: "Date d'enlèvement", dataIndex: 'dateEnlevement', render: date },
                 { title: 'Date de chargement', dataIndex: 'dateChargement', render: date },
+                { title: 'N° BE', dataIndex: 'numeroEnlevement' },
+                { title: 'N° BCH', dataIndex: 'numeroChargement' },
                 { title: 'Numéro de plaque', dataIndex: 'plaque' },
                 { title: 'Destination', dataIndex: 'destination' },
                 { title: 'Quantité', dataIndex: 'quantite', align: 'right', render: (v) => <span className="num">{tonnes(v)}</span> },
@@ -142,10 +145,10 @@ export default function SituationVentes() {
               ]}
               summary={() => (
                 <Table.Summary.Row>
-                  <Table.Summary.Cell index={0} colSpan={4}>Total transport</Table.Summary.Cell>
-                  <Table.Summary.Cell index={4} align="right"><span className="num">{tonnes(s?.tonnage)}</span></Table.Summary.Cell>
-                  <Table.Summary.Cell index={5} />
-                  <Table.Summary.Cell index={6} align="right"><Money value={s?.totalTransport} /></Table.Summary.Cell>
+                  <Table.Summary.Cell index={0} colSpan={6}>Total transport</Table.Summary.Cell>
+                  <Table.Summary.Cell index={6} align="right"><span className="num">{tonnes(sum([...(s?.etatTransport ?? [])], (r) => r.quantite))}</span></Table.Summary.Cell>
+                  <Table.Summary.Cell index={7} />
+                  <Table.Summary.Cell index={8} align="right"><Money value={s?.totalTransport} /></Table.Summary.Cell>
                 </Table.Summary.Row>
               )} />
           </Card>

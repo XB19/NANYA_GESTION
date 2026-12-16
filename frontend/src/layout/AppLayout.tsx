@@ -34,8 +34,8 @@ export default function AppLayout() {
         key: 'ventes', icon: <ShoppingCartOutlined />, label: 'Vente de marchandises', children: [
           { key: '/ventes/versements', label: 'Versements usine' },
           { key: '/ventes/commandes', label: 'Bons de commande' },
-          { key: '/ventes/chargements', label: 'Bons de chargement' },
           { key: '/ventes/enlevements', label: "Bons d'enlèvement" },
+          { key: '/ventes/chargements', label: 'Bons de chargement' },
           { key: '/ventes/prix-standard', label: 'Prix standard (État)' },
           { key: '/ventes/situation', label: 'Situation (mois / année)' },
         ],
