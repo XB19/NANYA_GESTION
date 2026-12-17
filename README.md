@@ -92,6 +92,18 @@ Variables d'environnement du serveur : `NANYA_DB_URL`, `NANYA_DB_USER`, `NANYA_D
 
 En mode démo, les comptes `caisse`, `logistique`, `compta`, `daf`, `operation` et `gerant` (mot de passe `nanya123`) permettent de tester chaque rôle.
 
+## Mode hybride (local + en ligne)
+
+Chaque poste garde sa base locale et fonctionne sans internet. Relié à un **serveur central** (VPS), il lui envoie ses changements et récupère ceux des autres postes toutes les 30 secondes, sans validation à faire :
+
+- conflit (même élément modifié à deux endroits pendant une coupure) : la saisie la plus récente gagne, l'autre version reste consultable dans *Administration → Synchronisation* ;
+- numérotation par tranche de poste (bons de commande, voyages, matricules) : pas de doublon hors ligne ;
+- reçus (photos, PDF) transférés à part, par petits lots.
+
+Réglages : `nanya.sync.role` = `AUTONOME` (défaut) | `POSTE` | `SERVEUR`, `nanya.sync.serveur-url`, `nanya.sync.cle`. Sur un poste, ils se règlent dans l'application (Administration → Synchronisation).
+
+Installation du serveur central : [deploiement/vps/GUIDE.md](deploiement/vps/GUIDE.md).
+
 ## Construire l'installateur
 
 ```powershell
