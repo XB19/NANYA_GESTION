@@ -27,7 +27,7 @@ import java.util.stream.Collectors;
  */
 public abstract class CrudController<E extends BaseEntity> {
 
-    private static final String[] IGNORED = {"id", "createdAt", "updatedAt", "createdBy", "updatedBy"};
+    private static final String[] IGNORED = {"id", "uuid", "createdAt", "updatedAt", "createdBy", "updatedBy"};
 
     protected abstract JpaRepository<E, Long> repo();
 
@@ -58,6 +58,7 @@ public abstract class CrudController<E extends BaseEntity> {
     public E create(@Valid @RequestBody E body) {
         checkWrite();
         body.setId(null);
+        body.setUuid(null);
         beforeSave(body, true);
         return repo().save(body);
     }

@@ -6,6 +6,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.MappedSuperclass;
+import jakarta.persistence.PrePersist;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.data.annotation.CreatedBy;
@@ -15,6 +16,7 @@ import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.Instant;
+import java.util.UUID;
 
 @Getter
 @Setter
@@ -25,6 +27,13 @@ public abstract class BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    /**
+     * Identifiant universel, le même sur tous les postes et sur le serveur central : c'est lui qui relie
+     * les enregistrements lors de la synchronisation ({@code id} reste propre à chaque base).
+     */
+    @Column(nullable = false, unique = true, updatable = false)
+    private UUID uuid;
 
     @CreatedDate
     @Column(updatable = false)
@@ -40,4 +49,11 @@ public abstract class BaseEntity {
     @LastModifiedBy
     @Column(length = 60)
     private String updatedBy;
+
+    @PrePersist
+    void attribuerUuid() {
+        if (uuid == null) {
+            uuid = UUID.randomUUID();
+        }
+    }
 }

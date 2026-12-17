@@ -93,7 +93,9 @@ public class JustificatifService {
 
     @Transactional
     public int supprimerOrphelins(Instant limite) {
-        int n = repo.supprimerOrphelins(limite);
+        java.util.List<Long> ids = repo.orphelins(limite);
+        repo.deleteAllById(ids);
+        int n = ids.size();
         if (n > 0) {
             log.info("{} justificatif(s) non rattaché(s) supprimé(s)", n);
         }
