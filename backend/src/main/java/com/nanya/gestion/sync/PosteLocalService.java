@@ -17,6 +17,7 @@ import java.util.UUID;
 public class PosteLocalService {
 
     private final JdbcTemplate jdbc;
+    private final SyncProperties props;
 
     public record Poste(UUID uuid, String nom, Integer numero, String serveurUrl) {
     }
@@ -30,9 +31,23 @@ public class PosteLocalService {
             return l.get(0);
         }
         Poste p = new Poste(UUID.randomUUID(), nomMachine(), null, null);
-        jdbc.update("insert into poste_local (id, poste_uuid, nom, numero, serveur_url, cree_le) values (1, ?, ?, null, null, ?)",
-                p.uuid(), p.nom(), Timestamp.from(Instant.now()));
+        jdbc.update("insert into poste_local (id, poste_uuid, nom, numero, serveur_url, cree_le, curseur, initialise) "
+                + "values (1, ?, ?, null, null, ?, 0, false)", p.uuid(), p.nom(), Timestamp.from(Instant.now()));
         return p;
+    }
+
+    /**
+     * Tranche de numérotation de ce poste : deux postes qui créent des documents hors ligne le même mois ne
+     * doivent pas produire le même numéro. 0 pour le serveur central (saisie en ligne) et pour une installation
+     * autonome ; n pour le poste n° n attribué par le serveur.
+     */
+    @Transactional
+    public int tranche() {
+        if (!props.estPoste()) {
+            return 0;
+        }
+        Integer n = poste().numero();
+        return n == null ? 0 : n;
     }
 
     private static String nomMachine() {

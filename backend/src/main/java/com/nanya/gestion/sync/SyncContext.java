@@ -10,12 +10,38 @@ import java.util.function.Supplier;
 public final class SyncContext {
 
     private static final ThreadLocal<Boolean> SANS_JOURNAL = ThreadLocal.withInitial(() -> false);
+    private static final ThreadLocal<String> ORIGINE = new ThreadLocal<>();
+    private static final ThreadLocal<java.time.Instant> DATE_MODIF = new ThreadLocal<>();
 
     private SyncContext() {
     }
 
     public static boolean journalActif() {
         return !SANS_JOURNAL.get();
+    }
+
+    /** Sur le serveur : poste d'où vient le changement en cours d'application (null = saisi sur le serveur). */
+    public static String origine() {
+        return ORIGINE.get();
+    }
+
+    /** Moment de saisie du changement en cours d'application (null = maintenant). */
+    public static java.time.Instant dateModif() {
+        return DATE_MODIF.get();
+    }
+
+    /** Exécute {@code action} en notant ses changements comme venus du poste {@code origine}, saisis à {@code date}. */
+    public static <T> T depuis(String origine, java.time.Instant date, Supplier<T> action) {
+        String avant = ORIGINE.get();
+        java.time.Instant dAvant = DATE_MODIF.get();
+        ORIGINE.set(origine);
+        DATE_MODIF.set(date);
+        try {
+            return action.get();
+        } finally {
+            ORIGINE.set(avant);
+            DATE_MODIF.set(dAvant);
+        }
     }
 
     /** Exécute {@code action} sans noter ses changements dans le journal (changements venus d'ailleurs). */

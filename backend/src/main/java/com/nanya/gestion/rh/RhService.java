@@ -49,6 +49,7 @@ public class RhService {
     private static final Set<Conge.Type> NON_PAYES = Set.of(Conge.Type.SANS_SOLDE, Conge.Type.ABSENCE);
 
     private final EmployeRepository employeRepo;
+    private final com.nanya.gestion.sync.PosteLocalService postes;
     private final CongeRepository congeRepo;
     private final AvanceRepository avanceRepo;
     private final JustificatifService justificatifs;
@@ -128,7 +129,8 @@ public class RhService {
     }
 
     public String nextMatricule() {
-        long n = employeRepo.count() + 1;
+        // Mode hybride : millier propre à chaque poste (poste 1 : EMP-1001…, en ligne : EMP-0001…).
+        long n = postes.tranche() * 1000L + 1;
         String m;
         do {
             m = String.format("EMP-%04d", n++);

@@ -42,8 +42,8 @@ public class JournalSyncListener implements PostInsertEventListener, PostUpdateE
         PostDeleteEventListener, PostCollectionRecreateEventListener, PostCollectionUpdateEventListener,
         PostCollectionRemoveEventListener {
 
-    private static final String INSERT = "insert into journal_sync (entite, cle, operation, horodatage, transmis) "
-            + "values (?, ?, ?, ?, false)";
+    private static final String INSERT = "insert into journal_sync (entite, cle, operation, horodatage, transmis, origine, "
+            + "date_modif) values (?, ?, ?, ?, false, ?, ?)";
 
     /** Opérations en attente, par session Hibernate du fil courant. */
     private static final ThreadLocal<Map<SharedSessionContractImplementor, Map<String, String[]>>> EN_COURS =
@@ -130,7 +130,8 @@ public class JournalSyncListener implements PostInsertEventListener, PostUpdateE
         if (op == null) {
             ops.remove(k);
         } else {
-            ops.put(k, new String[]{nom, cle, op});
+            Instant d = SyncContext.dateModif();
+            ops.put(k, new String[]{nom, cle, op, SyncContext.origine(), d == null ? null : d.toString()});
         }
     }
 
@@ -156,6 +157,8 @@ public class JournalSyncListener implements PostInsertEventListener, PostUpdateE
                         ps.setString(2, op[1]);
                         ps.setString(3, op[2]);
                         ps.setTimestamp(4, maintenant);
+                        ps.setString(5, op[3]);
+                        ps.setTimestamp(6, op[4] == null ? maintenant : Timestamp.from(Instant.parse(op[4])));
                         ps.addBatch();
                     }
                     ps.executeBatch();

@@ -59,6 +59,7 @@ public class VenteService {
     private final BonEnlevementRepository enlevementRepo;
     private final CamionRepository camionRepo;
     private final TiersService tiers;
+    private final com.nanya.gestion.sync.PosteLocalService postes;
     private final TresorerieService tresorerie;
     private final ComptaService compta;
 
@@ -171,12 +172,19 @@ public class VenteService {
     public String prochainNumeroCommande(LocalDate date) {
         LocalDate d = date == null ? LocalDate.now() : date;
         String suffixe = String.format("/%02d/%d", d.getMonthValue(), d.getYear());
-        int max = 0;
+        // Mode hybride : chaque poste a sa centaine (poste 1 : 101 à 199, poste 2 : 201 à 299…, en ligne : 001 à 099)
+        // pour que deux postes hors ligne ne donnent jamais le même numéro.
+        int debut = postes.tranche() * 100;
+        int max = debut, maxGlobal = 0;
         for (String n : commandeRepo.numerosLike("%" + suffixe)) {
             String tete = n.substring(0, n.length() - suffixe.length());
-            if (tete.matches("\\d{1,6}")) max = Math.max(max, Integer.parseInt(tete));
+            if (!tete.matches("\\d{1,6}")) continue;
+            int v = Integer.parseInt(tete);
+            maxGlobal = Math.max(maxGlobal, v);
+            if (v > debut && v < debut + 100) max = Math.max(max, v);
         }
-        return String.format("%03d", max + 1) + suffixe;
+        int suivant = max + 1 < debut + 100 ? max + 1 : maxGlobal + 1;
+        return String.format("%03d", suivant) + suffixe;
     }
 
     @Transactional

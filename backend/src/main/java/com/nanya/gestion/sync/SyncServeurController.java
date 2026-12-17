@@ -1,0 +1,67 @@
+package com.nanya.gestion.sync;
+
+import com.nanya.gestion.common.ApiException;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.UUID;
+
+/**
+ * Points d'entrée du serveur central, appelés par les postes (pas par les utilisateurs) : protégés par la clé
+ * de synchronisation partagée, et seulement actifs sur une installation en rôle SERVEUR.
+ */
+@RestController
+@RequestMapping("/api/sync/serveur")
+@RequiredArgsConstructor
+public class SyncServeurController {
+
+    private final SyncProperties props;
+    private final SyncServeurService serveur;
+
+    @PostMapping("/enregistrer")
+    public SyncDtos.PosteEnregistre enregistrer(@RequestHeader(value = "X-Sync-Cle", required = false) String cle,
+                                                @RequestBody SyncDtos.Enregistrement e) {
+        verifier(cle);
+        UUID.fromString(e.posteUuid());
+        return new SyncDtos.PosteEnregistre(serveur.enregistrer(e.posteUuid(), e.nom()));
+    }
+
+    @PostMapping("/push")
+    public SyncDtos.ResultatsEnvoi push(@RequestHeader(value = "X-Sync-Cle", required = false) String cle,
+                                        @RequestBody SyncDtos.Envoi envoi) {
+        verifier(cle);
+        UUID.fromString(envoi.posteUuid());
+        return new SyncDtos.ResultatsEnvoi(serveur.recevoir(envoi.posteUuid(), envoi.changements()));
+    }
+
+    @GetMapping("/pull")
+    public SyncDtos.Reception pull(@RequestHeader(value = "X-Sync-Cle", required = false) String cle,
+                                   @RequestParam String poste, @RequestParam(defaultValue = "0") long curseur,
+                                   @RequestParam(defaultValue = "100") int lot) {
+        verifier(cle);
+        UUID.fromString(poste);
+        return serveur.envoyer(poste, curseur, Math.max(1, Math.min(lot, 500)));
+    }
+
+    private void verifier(String cle) {
+        if (!props.estServeur()) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Ce serveur n'est pas un serveur central");
+        }
+        String attendue = props.getCle();
+        if (attendue == null || attendue.length() < 16) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Clé de synchronisation non configurée sur le serveur");
+        }
+        if (cle == null || !MessageDigest.isEqual(attendue.getBytes(StandardCharsets.UTF_8), cle.getBytes(StandardCharsets.UTF_8))) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Clé de synchronisation invalide");
+        }
+    }
+}

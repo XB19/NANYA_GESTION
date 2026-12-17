@@ -52,6 +52,7 @@ public class TransportService {
     private final CamionRepository camionRepo;
     private final EmployeRepository employeRepo;
     private final TiersService tiers;
+    private final com.nanya.gestion.sync.PosteLocalService postes;
     private final TransportComptabilite comptabilite;
     private final JustificatifService justificatifs;
 
@@ -139,7 +140,8 @@ public class TransportService {
 
     private String nextReference(LocalDate date) {
         String prefix = "VOY-" + date.format(REF_FMT) + "-";
-        long n = voyageRepo.countByReferenceStartingWith(prefix) + 1;
+        // Mode hybride : chaque poste numérote dans son millier (poste 1 : 1001…, en ligne : 0001…).
+        long n = postes.tranche() * 1000L + 1;
         String ref;
         do {
             ref = prefix + String.format("%04d", n++);
