@@ -7,6 +7,7 @@ import {
 } from '@ant-design/icons';
 import { useAuth } from '../auth/AuthContext';
 import { api, errorMessage } from '../api/client';
+import SyncIndicateur from '../components/SyncIndicateur';
 
 const { Sider, Header, Content } = Layout;
 
@@ -73,6 +74,7 @@ export default function AppLayout() {
     ];
     const admin = [];
     if (user?.role === 'ADMIN') admin.push({ key: '/admin/utilisateurs', label: 'Utilisateurs' });
+    if (user?.role === 'ADMIN') admin.push({ key: '/admin/synchronisation', label: 'Synchronisation' });
     admin.push({ key: '/admin/parametres', label: 'Paramètres' });
     list.push({ key: 'admin', icon: <SettingOutlined />, label: 'Administration', children: admin });
     return list;
@@ -115,6 +117,7 @@ export default function AppLayout() {
           display: 'flex', alignItems: 'center', justifyContent: 'flex-end', padding: '0 24px',
           borderBottom: '1px solid #e8edf3', position: 'sticky', top: 0, zIndex: 10,
         }}>
+          <SyncIndicateur />
           <Dropdown
             menu={{
               items: [

@@ -350,6 +350,41 @@ class SynchronisationMultiPostesTest {
                 com.nanya.gestion.parametre.ParametreService.SOLDE_INITIAL_CAISSE)).isEqualTo("1250000");
     }
 
+    @Test
+    @Order(10)
+    void historiqueDesConflitsEtReglages() {
+        // L'historique, tenu par le serveur, est lisible depuis un poste, avec les champs qui diffèrent.
+        List<?> h = bean(a, SyncClientService.class).conflitsDuServeur();
+        assertThat(h).isNotEmpty();
+        List<ConflitService.Conflit> liste = bean(serveur, ConflitService.class).liste(50);
+        ConflitService.Conflit tel = liste.stream().filter(c -> c.libelle().equals("Ets Conflit")).findFirst().orElseThrow();
+        assertThat(tel.differences()).anySatisfy(d -> {
+            assertThat(d.champ()).isEqualTo("telephone");
+            assertThat(d.gardee()).isNotEqualTo(d.ecartee());
+        });
+        assertThat(tel.gardeePar()).startsWith("Poste ");
+
+        // Test de connexion : bonne clé, mauvaise clé, mauvaise adresse.
+        SyncClientService cl = bean(b, SyncClientService.class);
+        assertThat(cl.tester(urlServeur, CLE)).startsWith("Connexion réussie");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> cl.tester(urlServeur, "mauvaise-cle-mauvaise-cle"))
+                .hasMessageContaining("Clé");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> cl.tester("http://localhost:1", CLE))
+                .hasMessageContaining("injoignable");
+
+        // Réglages enregistrés en base : B passe en autonome puis revient, la synchronisation reprend.
+        SyncReglagesService r = bean(b, SyncReglagesService.class);
+        r.modifier(new SyncReglagesService.Modification(SyncProperties.Role.AUTONOME, null, null));
+        assertThat(bean(b, SyncProperties.class).estPoste()).isFalse();
+        assertThat(cl.synchroniser().reussie()).isFalse();
+        r.modifier(new SyncReglagesService.Modification(SyncProperties.Role.POSTE, urlServeur, null));
+        assertThat(r.reglages().cleDefinie()).isTrue();
+        sync(b);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                        r.modifier(new SyncReglagesService.Modification(SyncProperties.Role.POSTE, "pas-une-adresse", null)))
+                .hasMessageContaining("Adresse");
+    }
+
     // ------------------------------------------------------------------ outils
 
     static void modifierTelephone(ConfigurableApplicationContext c, UUID uuid, String tel) {

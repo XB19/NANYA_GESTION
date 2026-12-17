@@ -295,3 +295,26 @@ export interface Bulletin {
   observations?: string;
 }
 
+
+export type SyncRole = 'AUTONOME' | 'POSTE' | 'SERVEUR';
+
+export interface SyncEtat {
+  role: SyncRole;
+  poste: { uuid: string; nom?: string; numero?: number | null; serveurUrl?: string | null };
+  serveurUrl?: string | null;
+  changementsEnAttente: number;
+  dernierChangement?: string | null;
+  derniereSynchro?: string | null;
+  dernierContact?: string | null;
+  dernierErreur?: string | null;
+  conflitsAVerifier: number;
+}
+
+export interface SyncBilan {
+  reussie: boolean;
+  envoyes: number;
+  recus: number;
+  conflits: number;
+  enAttente: number;
+  message?: string | null;
+}

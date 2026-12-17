@@ -248,12 +248,32 @@ public class SyncClientService {
 
     // ------------------------------------------------------------------ HTTP
 
+    /** Essai de connexion avec des réglages pas encore enregistrés. */
+    public String tester(String url, String cle) {
+        try {
+            Map<?, ?> r = appeler(url, cle, "GET", "/api/sync/serveur/ping", null, Map.class);
+            return "Connexion réussie au serveur central (" + r.get("postes") + " poste(s) enregistré(s))";
+        } catch (HorsLigne e) {
+            throw new IllegalStateException("Serveur injoignable : " + e.getMessage());
+        }
+    }
+
+    /** Historique des conflits, tenu par le serveur central. */
+    public List<?> conflitsDuServeur() {
+        if (!props.estPoste()) return List.of();
+        return appeler("GET", "/api/sync/serveur/conflits", null, List.class);
+    }
+
     private <T> T appeler(String methode, String chemin, Object corps, Class<T> type) {
-        String base = props.getServeurUrl().replaceAll("/+$", "");
+        return appeler(props.getServeurUrl(), props.getCle(), methode, chemin, corps, type);
+    }
+
+    private <T> T appeler(String url, String cle, String methode, String chemin, Object corps, Class<T> type) {
+        String base = url.replaceAll("/+$", "");
         try {
             HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(base + chemin))
                     .timeout(Duration.ofSeconds(120))
-                    .header("X-Sync-Cle", props.getCle() == null ? "" : props.getCle())
+                    .header("X-Sync-Cle", cle == null ? "" : cle)
                     .header("Accept", "application/json");
             if ("POST".equals(methode)) {
                 b.header("Content-Type", "application/json")
@@ -265,7 +285,10 @@ public class SyncClientService {
             if (rep.statusCode() == 401 || rep.statusCode() == 403) {
                 throw new IllegalStateException("Clé de synchronisation refusée par le serveur");
             }
-            if (rep.statusCode() >= 500 || rep.statusCode() == 502 || rep.statusCode() == 503) {
+            if (rep.statusCode() == 404) {
+                throw new IllegalStateException("Cette adresse n'est pas un serveur central NANYA");
+            }
+            if (rep.statusCode() >= 500) {
                 throw new HorsLigne("le serveur répond " + rep.statusCode(), null);
             }
             if (rep.statusCode() >= 300) {

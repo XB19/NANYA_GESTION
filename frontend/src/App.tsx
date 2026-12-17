@@ -31,6 +31,7 @@ import Clients from './pages/referentiels/Clients';
 import Intermediaires from './pages/referentiels/Intermediaires';
 import Utilisateurs from './pages/admin/Utilisateurs';
 import Parametres from './pages/admin/Parametres';
+import Synchronisation from './pages/admin/Synchronisation';
 
 export default function App() {
   const { user, loading, canRead } = useAuth();
@@ -74,6 +75,7 @@ export default function App() {
         <Route path="referentiels/clients" element={<Clients />} />
         <Route path="referentiels/intermediaires" element={<Intermediaires />} />
         {user.role === 'ADMIN' && <Route path="admin/utilisateurs" element={<Utilisateurs />} />}
+        {user.role === 'ADMIN' && <Route path="admin/synchronisation" element={<Synchronisation />} />}
         <Route path="admin/parametres" element={<Parametres />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

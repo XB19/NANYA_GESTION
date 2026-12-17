@@ -26,6 +26,21 @@ public class SyncServeurController {
 
     private final SyncProperties props;
     private final SyncServeurService serveur;
+    private final ConflitService conflits;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @GetMapping("/ping")
+    public java.util.Map<String, Object> ping(@RequestHeader(value = "X-Sync-Cle", required = false) String cle) {
+        verifier(cle);
+        Long n = jdbc.queryForObject("select count(*) from sync_poste_distant", Long.class);
+        return java.util.Map.of("serveur", "NANYA Gestion", "postes", n == null ? 0 : n);
+    }
+
+    @GetMapping("/conflits")
+    public java.util.List<ConflitService.Conflit> conflits(@RequestHeader(value = "X-Sync-Cle", required = false) String cle) {
+        verifier(cle);
+        return conflits.liste(200);
+    }
 
     @PostMapping("/enregistrer")
     public SyncDtos.PosteEnregistre enregistrer(@RequestHeader(value = "X-Sync-Cle", required = false) String cle,
