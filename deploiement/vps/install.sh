@@ -2,8 +2,11 @@
 # =============================================================================
 #  NANYA Gestion — installation du serveur central sur un VPS Ubuntu 22.04 / 24.04
 #
-#  Usage (en root ou avec sudo), depuis le dossier qui contient ce script et le jar :
-#     sudo bash install.sh gestion.exemple.tg contact@exemple.tg
+#  Usage, depuis le dépôt cloné (l'application est fabriquée à partir du code) :
+#     git clone https://github.com/XB19/NANYA_GESTION.git && cd NANYA_GESTION
+#     sudo bash deploiement/vps/install.sh gestion.exemple.tg contact@exemple.tg
+#
+#  Ou avec un nanya-backend.jar déjà construit, posé à côté du script (ou donné en 3e argument).
 #
 #  Le nom de domaine doit déjà pointer vers l'adresse IP du VPS (enregistrement DNS A).
 #  Le script peut être relancé sans danger : il ne recrée pas ce qui existe déjà.
@@ -14,6 +17,7 @@ DOMAINE="${1:-}"
 EMAIL="${2:-}"
 DOSSIER_SCRIPT="$(cd "$(dirname "$0")" && pwd)"
 JAR_SOURCE="${3:-$DOSSIER_SCRIPT/nanya-backend.jar}"
+DEPOT="$(cd "$DOSSIER_SCRIPT/../.." && pwd)"
 
 APP=/opt/nanya
 DONNEES=/var/lib/nanya
@@ -35,7 +39,10 @@ etape() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
   echo  "Exemple : sudo bash install.sh gestion.nanya.tg contact@nanya.tg"
   exit 1
 }
-[ -f "$JAR_SOURCE" ] || { rouge "Fichier introuvable : $JAR_SOURCE (copiez nanya-backend.jar à côté du script)"; exit 1; }
+if [ ! -f "$JAR_SOURCE" ] && [ ! -f "$DEPOT/backend/pom.xml" ]; then
+  rouge "Ni nanya-backend.jar à côté du script, ni le code source du dépôt : clonez le dépôt GitHub (voir GUIDE.md)."
+  exit 1
+fi
 
 secret() { openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c "$1"; }
 
@@ -83,7 +90,15 @@ if ! sudo -u postgres psql -tAc "select 1 from pg_database where datname='$BASE'
 fi
 
 etape "5/8 Application"
+if [ ! -f "${3:-}" ] && [ -f "$DEPOT/backend/pom.xml" ] && [ ! -f "$DOSSIER_SCRIPT/nanya-backend.jar" ]; then
+  echo "Construction de l'application à partir du code (quelques minutes la première fois)..."
+  JAR_SOURCE="$(bash "$DOSSIER_SCRIPT/construire.sh" "$DEPOT" | tail -n 1)"
+  # Mémorise le dépôt pour les mises à jour (sudo nanya-mettre-a-jour, sans argument)
+  echo "$DEPOT" > "$CONF/depot"
+fi
 install -m 644 "$JAR_SOURCE" "$APP/nanya-backend.jar"
+mkdir -p /usr/local/lib/nanya
+install -m 755 "$DOSSIER_SCRIPT/construire.sh" /usr/local/lib/nanya/construire.sh
 install -m 755 "$DOSSIER_SCRIPT/sauvegarde.sh" /usr/local/bin/nanya-sauvegarde
 install -m 755 "$DOSSIER_SCRIPT/mettre-a-jour.sh" /usr/local/bin/nanya-mettre-a-jour
 cat > /etc/systemd/system/nanya.service <<UNIT

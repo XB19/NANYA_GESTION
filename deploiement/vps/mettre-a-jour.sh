@@ -1,12 +1,27 @@
 #!/usr/bin/env bash
-# NANYA Gestion — mise à jour du serveur central avec un nouveau nanya-backend.jar.
-# Usage : sudo nanya-mettre-a-jour /chemin/vers/nanya-backend.jar
-# Une sauvegarde est faite avant ; en cas d'échec, l'ancienne version est remise.
+# NANYA Gestion — mise à jour du serveur central.
+#
+#   sudo nanya-mettre-a-jour                 # récupère la dernière version sur GitHub (git pull),
+#                                            # la construit et l'installe
+#   sudo nanya-mettre-a-jour fichier.jar     # installe un nanya-backend.jar déjà construit
+#
+# Une sauvegarde est faite avant ; si la nouvelle version ne démarre pas, l'ancienne est remise.
 set -euo pipefail
-NOUVEAU="${1:-}"
 APP=/opt/nanya/nanya-backend.jar
 [ "$(id -u)" -eq 0 ] || { echo "Lancez avec sudo."; exit 1; }
-[ -f "$NOUVEAU" ] || { echo "Usage : sudo nanya-mettre-a-jour /chemin/vers/nanya-backend.jar"; exit 1; }
+
+NOUVEAU="${1:-}"
+if [ -z "$NOUVEAU" ]; then
+  DEPOT="$(cat /etc/nanya/depot 2>/dev/null || true)"
+  [ -n "$DEPOT" ] && [ -d "$DEPOT/.git" ] || {
+    echo "Dépôt inconnu. Usage : sudo nanya-mettre-a-jour /chemin/vers/nanya-backend.jar"; exit 1; }
+  PROPRIO="$(stat -c %U "$DEPOT")"
+  echo "==> Récupération de la dernière version ($DEPOT)"
+  if [ "$PROPRIO" = "root" ]; then git -C "$DEPOT" pull --ff-only; else sudo -u "$PROPRIO" -H git -C "$DEPOT" pull --ff-only; fi
+  echo "==> Construction"
+  NOUVEAU="$(bash /usr/local/lib/nanya/construire.sh "$DEPOT" | tail -n 1)"
+fi
+[ -f "$NOUVEAU" ] || { echo "Fichier introuvable : $NOUVEAU"; exit 1; }
 
 echo "==> Sauvegarde avant mise à jour"
 /usr/local/bin/nanya-sauvegarde
