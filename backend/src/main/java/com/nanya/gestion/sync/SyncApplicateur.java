@@ -79,6 +79,11 @@ public class SyncApplicateur {
         if (cible == null) {
             cible = SnapshotCodec.nouvelle(type);
             ((BaseEntity) cible).setUuid(uuid);
+            if (cible instanceof com.nanya.gestion.justificatif.Justificatif j) {
+                // Reçu saisi ailleurs : le fichier arrivera à part ; il n'est pas à renvoyer d'ici.
+                j.setContenuPresent(false);
+                j.setContenuEnvoye(true);
+            }
         }
         codec.appliquer(instantane, cible);
         if (existant == null) {

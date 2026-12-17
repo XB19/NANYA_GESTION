@@ -141,6 +141,9 @@ export default function Synchronisation() {
                       {etat.derniereSynchro ? dayjs(etat.derniereSynchro).format('DD/MM/YYYY à HH:mm:ss') : 'jamais'}
                     </Descriptions.Item>
                     <Descriptions.Item label="En attente d'envoi">{etat.changementsEnAttente} changement(s)</Descriptions.Item>
+                    <Descriptions.Item label="Reçus à transférer">
+                      {etat.fichiersEnAttente ? `${etat.fichiersEnAttente} fichier(s), envoyés ou reçus par petits lots` : 'aucun'}
+                    </Descriptions.Item>
                   </>
                 )}
               </Descriptions>

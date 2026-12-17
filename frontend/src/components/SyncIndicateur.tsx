@@ -66,7 +66,9 @@ export default function SyncIndicateur() {
         <Descriptions.Item label="Dernière synchro">
           {etat.derniereSynchro ? dayjs(etat.derniereSynchro).format('DD/MM/YYYY HH:mm') : 'jamais'}
         </Descriptions.Item>
-        <Descriptions.Item label="En attente">{etat.changementsEnAttente} changement(s)</Descriptions.Item>
+        <Descriptions.Item label="En attente">
+          {etat.changementsEnAttente} changement(s){etat.fichiersEnAttente ? ` · ${etat.fichiersEnAttente} reçu(s) à transférer` : ''}
+        </Descriptions.Item>
       </Descriptions>
       <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 8 }}>
         La synchronisation est automatique toutes les 30 secondes. Sans connexion, tout reste enregistré sur ce poste.

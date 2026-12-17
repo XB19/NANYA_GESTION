@@ -27,6 +27,33 @@ public class SyncServeurController {
     private final SyncProperties props;
     private final SyncServeurService serveur;
     private final ConflitService conflits;
+    private final SyncFichiersService fichiers;
+
+    /** Fichier d'un reçu envoyé par un poste (après sa fiche). 404 : fiche pas encore arrivée. */
+    @org.springframework.web.bind.annotation.PutMapping(value = "/fichiers/{uuid}", consumes = "application/octet-stream")
+    public org.springframework.http.ResponseEntity<Void> deposer(@RequestHeader(value = "X-Sync-Cle", required = false) String cle,
+                                                                 @org.springframework.web.bind.annotation.PathVariable UUID uuid,
+                                                                 @RequestBody byte[] contenu) {
+        verifier(cle);
+        if (contenu.length > com.nanya.gestion.justificatif.JustificatifService.TAILLE_MAX) {
+            throw ApiException.badRequest("Fichier trop volumineux");
+        }
+        try {
+            return fichiers.recevoirSurServeur(uuid, contenu) ? org.springframework.http.ResponseEntity.ok().build()
+                    : org.springframework.http.ResponseEntity.notFound().build();
+        } catch (IllegalArgumentException e) {
+            throw ApiException.badRequest(e.getMessage());
+        }
+    }
+
+    @GetMapping("/fichiers/{uuid}")
+    public org.springframework.http.ResponseEntity<byte[]> fichier(@RequestHeader(value = "X-Sync-Cle", required = false) String cle,
+                                                                   @org.springframework.web.bind.annotation.PathVariable UUID uuid) {
+        verifier(cle);
+        byte[] b = fichiers.lireSurServeur(uuid);
+        return b == null ? org.springframework.http.ResponseEntity.notFound().build()
+                : org.springframework.http.ResponseEntity.ok().contentType(org.springframework.http.MediaType.APPLICATION_OCTET_STREAM).body(b);
+    }
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @GetMapping("/ping")

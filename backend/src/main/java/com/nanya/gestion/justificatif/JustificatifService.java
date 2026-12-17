@@ -36,6 +36,10 @@ public class JustificatifService {
             "gif", "image/gif");
 
     private final JustificatifRepository repo;
+    private final com.nanya.gestion.sync.SyncFichiersService fichiers;
+
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
 
     @Transactional
     public JustificatifRef enregistrer(MultipartFile fichier) {
@@ -64,9 +68,29 @@ public class JustificatifService {
         return new JustificatifRef(j.getId(), j.getNom());
     }
 
-    @Transactional(readOnly = true)
+    /**
+     * Le reçu avec son fichier. Mode hybride : si le reçu a été saisi sur un autre poste et que son fichier
+     * n'est pas encore arrivé, il est demandé tout de suite au serveur central.
+     */
+    @Transactional
     public Justificatif lire(Long id) {
-        return repo.findById(id).orElseThrow(() -> ApiException.notFound("Justificatif"));
+        Justificatif j = repo.findById(id).orElseThrow(() -> ApiException.notFound("Justificatif"));
+        if (!j.isContenuPresent()) {
+            boolean arrive = false;
+            try {
+                arrive = fichiers.telecharger(j.getUuid());
+            } catch (RuntimeException e) {
+                log.info("Reçu {} : serveur injoignable ({})", j.getUuid(), e.getMessage());
+            }
+            if (!arrive) {
+                throw new ApiException(org.springframework.http.HttpStatus.NOT_FOUND,
+                        "Le fichier de ce reçu n'est pas encore arrivé sur ce poste : il sera téléchargé automatiquement "
+                                + "dès que la connexion le permet");
+            }
+            repo.flush();
+            entityManager.refresh(j);
+        }
+        return j;
     }
 
     /**

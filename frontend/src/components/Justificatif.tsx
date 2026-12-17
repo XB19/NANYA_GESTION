@@ -59,7 +59,23 @@ function Apercu({ justif, open, onClose }: { justif: JustificatifRef; open: bool
         setType(blob.type);
         setUrl(objectUrl);
       })
-      .catch((e) => !annule && setErreur(errorMessage(e)));
+      .catch(async (e) => {
+        if (annule) return;
+        // Réponse d'erreur reçue comme un fichier : on relit le message du serveur.
+        const data = e?.response?.data;
+        if (data instanceof Blob) {
+          try {
+            const corps = JSON.parse(await data.text());
+            if (corps?.message) {
+              setErreur(corps.message);
+              return;
+            }
+          } catch {
+            /* message non lisible */
+          }
+        }
+        setErreur(errorMessage(e));
+      });
     return () => {
       annule = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);

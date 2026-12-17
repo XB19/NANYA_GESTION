@@ -52,6 +52,13 @@ public class SnapshotCodec {
 
     private static final Map<Class<?>, List<Field>> CHAMPS = new ConcurrentHashMap<>();
 
+    /** État propre à chaque base, jamais transmis : le fichier d'un reçu voyage à part (SyncFichiersService). */
+    static final java.util.Set<String> LOCAUX_JUSTIFICATIF = java.util.Set.of("contenu", "contenuPresent", "contenuEnvoye");
+
+    private static boolean local(Object o, String champ) {
+        return o instanceof Justificatif && LOCAUX_JUSTIFICATIF.contains(champ);
+    }
+
     @PersistenceContext
     private EntityManager em;
 
@@ -61,7 +68,7 @@ public class SnapshotCodec {
         Object e = Hibernate.unproxy(entite);
         Map<String, Object> m = new LinkedHashMap<>();
         for (Field f : champs(e.getClass())) {
-            if (f.getName().equals("id")) {
+            if (f.getName().equals("id") || local(e, f.getName())) {
                 continue;
             }
             Object v = lire(f, e);
@@ -131,7 +138,7 @@ public class SnapshotCodec {
     public void appliquer(Map<String, Object> m, Object cible) {
         for (Field f : champs(cible.getClass())) {
             String nom = f.getName();
-            if (nom.equals("id") || nom.equals("uuid")) {
+            if (nom.equals("id") || nom.equals("uuid") || local(cible, nom)) {
                 continue;
             }
             if (nom.equals("sourceId")) {

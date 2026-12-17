@@ -21,6 +21,14 @@ public class Justificatif extends BaseEntity {
     @Column(nullable = false)
     private long taille;
 
-    @Column(nullable = false)
+    /** Le fichier (vide sur un poste tant qu'il n'est pas téléchargé depuis le serveur central). */
     private byte[] contenu;
+
+    /** Faux tant que le fichier d'un reçu saisi ailleurs n'est pas arrivé dans cette base. */
+    @Column(nullable = false)
+    private boolean contenuPresent = true;
+
+    /** Sur un poste : vrai une fois le fichier envoyé au serveur central. */
+    @Column(nullable = false)
+    private boolean contenuEnvoye;
 }

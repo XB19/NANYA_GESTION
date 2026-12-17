@@ -308,6 +308,7 @@ export interface SyncEtat {
   dernierContact?: string | null;
   dernierErreur?: string | null;
   conflitsAVerifier: number;
+  fichiersEnAttente: number;
 }
 
 export interface SyncBilan {
@@ -317,4 +318,6 @@ export interface SyncBilan {
   conflits: number;
   enAttente: number;
   message?: string | null;
+  fichiersEnvoyes: number;
+  fichiersRecus: number;
 }

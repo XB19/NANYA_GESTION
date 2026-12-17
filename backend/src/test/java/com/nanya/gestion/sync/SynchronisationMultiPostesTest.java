@@ -385,6 +385,55 @@ class SynchronisationMultiPostesTest {
                 .hasMessageContaining("Adresse");
     }
 
+    @Test
+    @Order(11)
+    void lesFichiersDesRecusVoyagentAPart() {
+        byte[] photo = new byte[300_000];
+        new java.util.Random(7).nextBytes(photo);
+        com.nanya.gestion.justificatif.Justificatif j = new com.nanya.gestion.justificatif.Justificatif();
+        j.setNom("bordereau.jpg");
+        j.setContentType("image/jpeg");
+        j.setContenu(photo);
+        j.setTaille(photo.length);
+        com.nanya.gestion.justificatif.Justificatif ja = bean(a, TransactionTemplate.class).execute(st ->
+                bean(a, com.nanya.gestion.justificatif.JustificatifRepository.class).save(j));
+
+        SyncClientService.Bilan ba = sync(a);
+        assertThat(ba.fichiersEnvoyes()).isEqualTo(1);
+        // Les données échangées ne contiennent pas le fichier.
+        assertThat(bean(serveur, SyncServeurService.class).instantaneActuel("Justificatif", ja.getUuid().toString()))
+                .doesNotContainKeys("contenu", "contenuPresent", "contenuEnvoye")
+                .containsEntry("nom", "bordereau.jpg");
+        assertThat(jdbc(serveur).queryForObject("select contenu from justificatif where uuid = ?", byte[].class, ja.getUuid()))
+                .isEqualTo(photo);
+
+        SyncClientService.Bilan bb = sync(b);
+        assertThat(bb.fichiersRecus()).isEqualTo(1);
+        Long idB = jdbc(b).queryForObject("select id from justificatif where uuid = ?", Long.class, ja.getUuid());
+        assertThat(jdbc(b).queryForObject("select contenu from justificatif where id = ?", byte[].class, idB)).isEqualTo(photo);
+        // Un fichier reçu n'est pas renvoyé par B.
+        assertThat(jdbc(b).queryForObject("select contenu_envoye from justificatif where id = ?", Boolean.class, idB)).isTrue();
+
+        // Reçu ouvert avant l'arrivée de son fichier : il est demandé tout de suite au serveur.
+        jdbc(b).update("update justificatif set contenu = null, contenu_present = false where id = ?", idB);
+        assertThat(bean(b, com.nanya.gestion.justificatif.JustificatifService.class).lire(idB).getContenu()).isEqualTo(photo);
+
+        // Hors ligne : message clair, le fichier sera téléchargé plus tard.
+        jdbc(b).update("update justificatif set contenu = null, contenu_present = false where id = ?", idB);
+        SyncProperties pb = bean(b, SyncProperties.class);
+        pb.setServeurUrl("http://localhost:1");
+        try {
+            org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                            bean(b, com.nanya.gestion.justificatif.JustificatifService.class).lire(idB))
+                    .hasMessageContaining("pas encore arrivé");
+            assertThat(bean(b, JournalSyncService.class).etat().fichiersEnAttente()).isPositive();
+        } finally {
+            pb.setServeurUrl(urlServeur);
+        }
+        sync(b);
+        assertThat(jdbc(b).queryForObject("select contenu from justificatif where id = ?", byte[].class, idB)).isEqualTo(photo);
+    }
+
     // ------------------------------------------------------------------ outils
 
     static void modifierTelephone(ConfigurableApplicationContext c, UUID uuid, String tel) {

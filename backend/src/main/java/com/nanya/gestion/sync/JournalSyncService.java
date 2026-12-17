@@ -25,7 +25,7 @@ public class JournalSyncService {
 
     public record Etat(SyncProperties.Role role, PosteLocalService.Poste poste, String serveurUrl,
                        long changementsEnAttente, Instant dernierChangement, Instant derniereSynchro,
-                       Instant dernierContact, String dernierErreur, long conflitsAVerifier) {
+                       Instant dernierContact, String dernierErreur, long conflitsAVerifier, long fichiersEnAttente) {
     }
 
     @Transactional(readOnly = true)
@@ -126,9 +126,11 @@ public class JournalSyncService {
                 (rs, i) -> new Object[]{rs.getObject(1, OffsetDateTime.class), rs.getObject(2, OffsetDateTime.class),
                         rs.getString(3)});
         Long conflits = jdbc.queryForObject("select count(*) from sync_conflit where resolu = false", Long.class);
+        Long fichiers = jdbc.queryForObject("select count(*) from justificatif where contenu_present = false "
+                + "or (contenu_envoye = false and ?)", Long.class, props.estPoste());
         return new Etat(props.getRole(), p, props.getServeurUrl(), props.estServeur() ? 0 : (n == null ? 0 : n),
                 dernier == null ? null : dernier.toInstant(), instant(l[0]), instant(l[1]), (String) l[2],
-                conflits == null ? 0 : conflits);
+                conflits == null ? 0 : conflits, fichiers == null ? 0 : fichiers);
     }
 
     private static Instant instant(Object o) {

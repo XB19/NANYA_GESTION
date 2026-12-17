@@ -53,6 +53,7 @@ public class SyncClientService {
     private final EntitesSync entites;
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
+    private final SyncFichiersService fichiers;
     private final PlatformTransactionManager txManager;
 
     @PersistenceContext
@@ -61,7 +62,11 @@ public class SyncClientService {
     private final AtomicBoolean enCours = new AtomicBoolean();
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
-    public record Bilan(boolean reussie, int envoyes, int recus, int conflits, int enAttente, String message) {
+    public record Bilan(boolean reussie, int envoyes, int recus, int conflits, int enAttente, String message,
+                        int fichiersEnvoyes, int fichiersRecus) {
+        Bilan(boolean reussie, int envoyes, int recus, int conflits, int enAttente, String message) {
+            this(reussie, envoyes, recus, conflits, enAttente, message, 0, 0);
+        }
     }
 
     /** Hors ligne : le serveur ne répond pas. */
@@ -88,11 +93,12 @@ public class SyncClientService {
             }
             int[] env = envoyer(p.uuid().toString());
             int[] rec = recevoir(p.uuid().toString());
+            SyncFichiersService.Transfert f = fichiers.transferer();
             String message = env[2] + rec[1] > 0
                     ? (env[2] + rec[1]) + " changement(s) en attente d'un enregistrement lié ou refusé(s) : " + derniereRaison
                     : null;
             journal.noterSynchro(true, message);
-            return new Bilan(true, env[0], rec[0], env[1], env[2] + rec[1], message);
+            return new Bilan(true, env[0], rec[0], env[1], env[2] + rec[1], message, f.envoyes(), f.recus());
         } catch (HorsLigne e) {
             journal.noterSynchro(false, "Hors ligne : " + e.getMessage());
             return new Bilan(false, 0, 0, 0, 0, "Hors ligne : " + e.getMessage());
